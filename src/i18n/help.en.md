@@ -1,0 +1,43 @@
+# Help
+
+```mermaid
+flowchart LR
+  H[Phone or PC] -->|Wi-Fi| S(Web page on the TV)
+  W[Web address] --> V
+  U[USB drive] --> V
+  S --> V{{Markdown Viewer}}
+```
+
+## Getting a document onto the TV
+
+1. **Phone or PC:** Scan the QR code on the start screen. It opens a web page served by the TV itself. Paste text there, choose a file or send a link.
+2. **Web address:** Enter the link to an `.md` file, for example from GitHub.
+3. **USB drive:** Copy `.md` files to a drive, plug it in and choose *USB drive* on the start screen. Images next to the file are shown too.
+
+> Phone and TV must be on the same network. The TV only receives while the app is open.
+
+## Remote control
+
+| Key | While reading |
+| --- | --- |
+| Up, Down | Scroll |
+| Left, Right | Page back and forward |
+| Channel up, down | Page back and forward |
+| OK | Menu with contents, text size and colors |
+| Back | To the start screen |
+
+## Highlighting
+
+For recipes and instructions: when *Highlighting* is on, the arrow keys jump from item to item and the current one is clearly marked. Turn it on in the menu while reading, in *Settings* or on the web page.
+
+## Who can send?
+
+Normally anyone on the same network. In *Settings* you can turn on a PIN, which is then shown on the start screen.
+
+## Example: colored code
+
+```js
+// Code blocks are colored according to their language
+const minutes = 12;
+console.log(`Baking time: ${minutes} minutes`);
+```

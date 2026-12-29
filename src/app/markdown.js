@@ -2,6 +2,7 @@ import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
+import { t } from './i18n.js';
 
 function highlight(code, lang) {
   if (lang && hljs.getLanguage(lang)) {
@@ -24,8 +25,8 @@ md.renderer.rules.th_open = md.renderer.rules.td_open = (tokens, i, options, env
 function splitFrontMatter(text) {
   const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(text);
   if (!m || !/^[\w-]+[ \t]*:/m.test(m[1])) return { body: text, title: '' };
-  const t = /^title[ \t]*:[ \t]*(.+)$/m.exec(m[1]);
-  return { body: text.slice(m[0].length), title: t ? t[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '' };
+  const found = /^title[ \t]*:[ \t]*(.+)$/m.exec(m[1]);
+  return { body: text.slice(m[0].length), title: found ? found[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '' };
 }
 
 export function titleOf(text, fallback) {
@@ -40,7 +41,7 @@ export function titleOf(text, fallback) {
     }
   }
   if (fallback) return fallback;
-  const line = front.body.split('\n').filter((l) => l.trim())[0] || 'Ohne Titel';
+  const line = front.body.split('\n').filter((l) => l.trim())[0] || t('doc.untitled');
   return line.trim().slice(0, 60);
 }
 
@@ -70,7 +71,7 @@ export function render(text, target, base) {
     const placeholder = () => {
       const span = document.createElement('span');
       span.className = 'noimg';
-      span.textContent = 'Bild: ' + (img.getAttribute('alt') || img.getAttribute('data-src') || 'nicht verfügbar');
+      span.textContent = t('doc.image', img.getAttribute('alt') || img.getAttribute('data-src') || t('doc.noImage'));
       if (img.parentNode) img.parentNode.replaceChild(span, img);
     };
     const original = img.getAttribute('src') || '';

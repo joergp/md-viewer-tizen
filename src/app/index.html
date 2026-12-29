@@ -12,34 +12,36 @@
   <section id="send">
     <h1>Markdown Viewer</h1>
     <div id="sendReady" hidden>
-      <p class="lead">Mit dem Handy scannen und Text, Datei oder Link senden.</p>
+      <p class="lead" data-t="send.lead"></p>
       <div id="qr"></div>
-      <p class="address">Oder im Browser öffnen:<br><strong id="address"></strong></p>
-      <p class="address">PIN: <strong id="pin"></strong></p>
+      <p class="address"><span data-t="send.address"></span><br><strong id="address"></strong></p>
+      <p class="address" id="pinLine">PIN: <strong id="pin"></strong></p>
     </div>
-    <p id="sendStatus" class="lead">Empfang wird gestartet …</p>
+    <p id="sendStatus" class="lead"></p>
+    <p id="version">Version __VERSION__</p>
   </section>
   <section id="library">
     <div id="actions">
-      <button class="f" id="openUsb">USB-Stick</button>
-      <button class="f" id="openUrl">Webadresse</button>
-      <button class="f" id="openHelp">Beispiel und Hilfe</button>
+      <button class="f" id="openUrl" data-t="home.url"></button>
+      <button class="f" id="openUsb" data-t="home.usb"></button>
+      <button class="f" id="openSettings" data-t="home.settings"></button>
+      <button class="f" id="openHelp" data-t="home.help"></button>
     </div>
-    <h2>Dokumente</h2>
+    <h2 data-t="home.docs"></h2>
     <div id="docs" class="list"></div>
   </section>
 </div>
 
 <div id="usb" class="screen" hidden>
-  <h1 id="usbTitle">USB-Stick</h1>
+  <h1 id="usbTitle"></h1>
   <div id="usbList" class="list"></div>
 </div>
 
 <div id="url" class="screen" hidden>
-  <h1>Markdown aus dem Web öffnen</h1>
-  <p class="lead">Adresse einer .md-Datei. Links zu Dateien auf GitHub funktionieren auch.</p>
+  <h1 data-t="url.title"></h1>
+  <p class="lead" data-t="url.lead"></p>
   <input class="f" id="urlInput" type="url" placeholder="https://" autocomplete="off" spellcheck="false">
-  <button class="f" id="urlGo">Öffnen</button>
+  <button class="f" id="urlGo" data-t="url.open"></button>
 </div>
 
 <div id="reader" class="screen" hidden>
@@ -49,12 +51,12 @@
 
 <div id="menu" hidden>
   <div id="menuActions" class="list"></div>
-  <h2 id="tocTitle">Inhalt</h2>
+  <h2 id="tocTitle" data-t="menu.toc"></h2>
   <div id="toc" class="list"></div>
 </div>
 
 <div id="toast" role="status" hidden></div>
-<div id="boot">Version __VERSION__, Start: <span id="bootStep">Seite geladen</span></div>
+<div id="boot">Start: <span id="bootStep">index.html</span></div>
 <script>
 /* Erst zeichnen, dann Skripte und TV-Schnittstellen laden. Version 1.0.0 blieb auf einem
    Projektor The Freestyle (Modell 2022) beim Ladebild stehen; Ursache noch nicht bestätigt. Hängt ein Schritt, bleibt sein Name unten sichtbar. */
@@ -63,14 +65,14 @@
   var label = document.getElementById('bootStep');
   var failed = false;
   window.bootStep = function (text) { if (!failed) label.textContent = text; };
-  window.bootDone = function () { if (!failed) box.hidden = true; };
+  window.bootDone = function () { if (!failed) box.hidden = true; window.onerror = null; };
   window.onerror = function (msg, file, line, col) {
     failed = true;
     box.hidden = false;
-    label.textContent = 'Fehler: ' + msg + ' (' + String(file).split('/').pop() + ':' + line + ':' + col + ')';
+    label.textContent = 'Error: ' + msg + ' (' + String(file).split('/').pop() + ':' + line + ':' + col + ')';
   };
   function load(src, next) {
-    window.bootStep(src.split('/').pop() + ' wird geladen');
+    window.bootStep(src.split('/').pop());
     setTimeout(function () {
       var s = document.createElement('script');
       s.src = src;
@@ -83,7 +85,7 @@
       load('main.js', function () {
         load('$WEBAPIS/webapis/webapis.js', function () {
           if (window.startReceiver) window.startReceiver();
-          else window.onerror('main.js wurde nicht ausgeführt', 'main.js', 0, 0);
+          else window.onerror('main.js did not run', 'main.js', 0, 0);
         });
       });
     }, 300);

@@ -47,7 +47,7 @@ export async function removeDoc(id) {
   try { await run('readwrite', (s) => s.delete(id)); } catch (e) { /* nur Speicher */ }
 }
 
-const defaults = { theme: 'dark', size: 2 };
+const defaults = { theme: 'dark', size: 2, pin: false, guide: false, lang: 'auto' };
 export function loadSettings() {
   try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem('settings'))); } catch (e) { return Object.assign({}, defaults); }
 }

@@ -18,30 +18,42 @@ Bleibt die App beim Laden stehen, zeigt [`dist/Starttest.wgt`](dist/Starttest.wg
 | Weg | So geht es |
 | --- | --- |
 | Handy oder PC | QR-Code auf der Startseite scannen, dann Text einfügen, Datei wählen oder Link senden |
-| USB-Stick | `.md`-Dateien auf den Stick kopieren, *USB-Stick* wählen. Bilder neben der Datei werden angezeigt |
 | Webadresse | Adresse einer `.md`-Datei am TV eingeben. Links zu GitHub, GitLab und Gist werden umgewandelt |
+| USB-Stick | `.md`-Dateien auf den Stick kopieren, *USB-Stick* wählen. Bilder neben der Datei werden angezeigt |
 | Kommandozeile | siehe unten |
 
 ```sh
-curl -H "X-Pin: 1234" --data-binary @notizen.md "http://<TV-IP>:8765/api/doc?name=notizen.md"
+curl --data-binary @notizen.md "http://<TV-IP>:8765/api/doc?name=notizen.md"
 ```
+
+Ist die PIN eingeschaltet, kommt `-H "X-Pin: 1234"` dazu. Die Antwort kommt erst, wenn das Dokument auf dem Bildschirm ist.
 
 Wird eine Datei mit demselben Namen erneut gesendet, ersetzt sie die alte und der TV bleibt an derselben Stelle. Die letzten 50 Dokumente bleiben auf dem TV gespeichert.
 
 ## Fernbedienung beim Lesen
 
-Hoch und Runter scrollen, Links und Rechts oder die Kanaltasten blättern seitenweise. OK öffnet das Menü mit Inhaltsverzeichnis, Schriftgröße und Hell/Dunkel. Zurück führt zur Startseite.
+Hoch und Runter scrollen, Links und Rechts oder die Kanaltasten blättern seitenweise. OK öffnet das Menü mit Inhaltsverzeichnis, Schriftgröße, Hell/Dunkel und Hervorheben. Zurück führt zur Startseite.
+
+## Hervorheben
+
+Für Kochrezepte und Anleitungen: Die Pfeiltasten springen von Punkt zu Punkt (Überschrift, Absatz, Listenpunkt, Tabellenzeile, Bild, Codeblock, Diagramm), der aktuelle ist markiert, der Rest abgedunkelt. Einschalten geht im Menü beim Lesen, in den Einstellungen und im Webformular.
+
+## Sprachen
+
+Deutsch und Englisch. Die App richtet sich nach der Sprache des Geräts, in den Einstellungen lässt sie sich festlegen. Das Webformular richtet sich nach dem Browser. Für eine weitere Sprache `src/i18n/<kürzel>.json` und `help.<kürzel>.md` anlegen und in `languages.js` und `src/app/i18n.js` eintragen; `npm test` prüft, ob alle Texte da sind.
 
 ## Sicherheit
 
-- Der Server nimmt nur mit der PIN vom Bildschirm etwas an und sperrt ein Gerät nach fünf Fehlversuchen für eine Minute.
+- Senden kann jedes Gerät im selben Netzwerk. Webseiten, die dort jemand geöffnet hat, können es nicht: Anfragen mit fremder Herkunft werden abgewiesen.
+- In den Einstellungen lässt sich eine PIN einschalten. Nach fünf Fehlversuchen ist ein Gerät eine Minute gesperrt.
 - Er läuft nur, während die App benutzt wird, und beendet sich spätestens etwa 100 Sekunden danach.
 - Die Übertragung im Heimnetz ist unverschlüsselt (HTTP).
 - HTML in Dokumenten wird bereinigt, Skripte werden nie ausgeführt.
 
 ## Grenzen
 
-- Formeln und Mermaid-Diagramme werden als Text angezeigt.
+- Formeln werden als Text angezeigt.
+- Mermaid-Diagramme brauchen ein neueres Gerät, geprüft mit Chromium 85 (Tizen 6.5). Sonst erscheint ihr Quelltext.
 - Bei eingefügtem oder hochgeladenem Text erscheinen nur Bilder mit vollständiger Webadresse.
 
 ## Entwickeln
@@ -54,6 +66,8 @@ npm run build  # erzeugt dist/MarkdownViewer.wgt
 ```
 
 - `src/app` ist die Oberfläche auf dem TV.
+- `src/diagrams` bündelt Mermaid. Version 11 ist Absicht: Version 13 nutzt CSS-Farbfunktionen, die Tizen 6.5 nicht kennt.
+- `design/icon.svg` ist die Vorlage für `src/app/icon.png`.
 - `src/service` ist der Node.js-Dienst mit dem Webserver und der Sendeseite. Er ist in ES5 geschrieben, weil ältere TVs eine sehr alte Node-Version haben.
 - Die App findet den Dienst über `127.0.0.1`, Port 8765 bis 8769, und holt neue Dokumente per Long-Poll ab.
 - Für ein Update die Version in `package.json` erhöhen; daran erkennt die App einen noch laufenden alten Dienst.

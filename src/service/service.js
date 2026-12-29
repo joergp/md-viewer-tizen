@@ -1,7 +1,7 @@
 /*
  * Hintergrunddienst auf dem TV: ein kleiner HTTP-Server.
  *  - /            Webseite für Handy/PC (Text einfügen, Datei senden, Link senden)
- *  - /api/*       Annahme von Dokumenten, geschützt durch die PIN auf dem TV
+ *  - /api/*       Annahme von Dokumenten, auf Wunsch mit PIN
  *  - /api/local/* nur für die App selbst (Loopback)
  *
  * Bewusst in ES5 geschrieben: ältere TVs bringen eine sehr alte Node-Version mit.
@@ -12,7 +12,8 @@ var http = require('http');
 var https = require('https');
 var os = require('os');
 var urlLib = require('url');
-var uploadPage = require('./upload.html');
+var languages = require('../i18n/languages.js');
+var uploadTemplate = require('./upload.html');
 
 var APP = 'md-viewer';
 var VERSION = __VERSION__;
@@ -20,6 +21,7 @@ var PORTS = [8765, 8766, 8767, 8768, 8769];
 var MAX_BYTES = 5 * 1024 * 1024;
 var MAX_QUEUE = 20;
 var POLL_MS = 25000;
+var CONFIRM_MS = 20000;
 var IDLE_MS = 90000;
 var MAX_WRONG_PINS = 5;
 var LOCK_MS = 60000;
@@ -28,12 +30,29 @@ var server = null;
 var starting = false;
 var port = 0;
 var pin = '';
+var pinRequired = false;
+var theme = 'dark';
+var guide = false;
+var pending = {};
 var queue = [];
 var nextId = 1;
 var waiting = [];
 var lastLocal = 0;
 var idleTimer = null;
 var wrongPins = {};
+
+/* Die Sendeseite bringt ihre Texte in allen Sprachen mit und richtet sich nach dem Browser. */
+var uploadPage = (function () {
+  var texts = {};
+  Object.keys(languages).forEach(function (lang) {
+    texts[lang] = {};
+    Object.keys(languages[lang]).forEach(function (key) {
+      if (/^(web|error)\./.test(key)) texts[lang][key] = languages[lang][key];
+    });
+  });
+  var json = JSON.stringify(texts).replace(/</g, '\\u003c');
+  return uploadTemplate.replace('__TEXTS__', function () { return json; });
+})();
 
 function send(res, status, body, headers) {
   var isText = typeof body === 'string';
@@ -90,8 +109,19 @@ function isLocalApp(req) {
   return !m || isLoopbackHost(m[1]);
 }
 
+/* Ohne PIN darf trotzdem keine fremde Webseite, die jemand im WLAN gerade offen hat, etwas senden.
+   Browser nennen bei POST ihre Herkunft; die muss unsere eigene Seite sein. Hostnamen statt IP
+   werden abgewiesen, weil sich ein fremder Name auf den TV umbiegen lässt (DNS-Rebinding). */
+function isOwnPage(req) {
+  var host = String(req.headers.host || '');
+  if (!/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host) && !isLoopbackHost(host)) return false;
+  if (req.headers.origin) return req.headers.origin === 'http://' + host;
+  return req.method === 'GET' || !/Mozilla/i.test(req.headers['user-agent'] || '');
+}
+
 /* 0 = richtig, sonst HTTP-Status */
 function checkPin(req) {
+  if (!pinRequired) return 0;
   var ip = clientIp(req);
   var entry = wrongPins[ip];
   var now = Date.now();
@@ -115,13 +145,23 @@ function flushWaiting() {
   list.forEach(function (w) { w.finish(); });
 }
 
-function push(item) {
+/* Antwortet erst, wenn die App meldet, was sie mit der Sendung gemacht hat. */
+function push(item, res) {
   item.id = nextId++;
   queue.push(item);
   if (queue.length > MAX_QUEUE) queue.shift();
-  var visible = waiting.length > 0 || Date.now() - lastLocal < 3000;
+  var timer = setTimeout(function () { settle(item.id, { ok: true, shown: false }); }, CONFIRM_MS);
+  pending[item.id] = function (result) {
+    clearTimeout(timer);
+    send(res, 200, result);
+  };
   flushWaiting();
-  return visible;
+}
+
+function settle(id, result) {
+  var done = pending[id];
+  delete pending[id];
+  if (done) done(result);
 }
 
 function localIps() {
@@ -139,7 +179,7 @@ function localIps() {
 
 function fetchRemote(target, redirects, done) {
   var parsed = urlLib.parse(target);
-  if (!/^https?:$/.test(parsed.protocol || '')) return done(new Error('Nur http und https'));
+  if (!/^https?:$/.test(parsed.protocol || '')) return done(problem('address'));
   var finished = false;
   function finish(err, text) {
     if (finished) return;
@@ -153,17 +193,23 @@ function fetchRemote(target, redirects, done) {
   }, function (res) {
     if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
       res.resume();
-      if (redirects <= 0) return finish(new Error('Zu viele Weiterleitungen'));
+      if (redirects <= 0) return finish(problem('failed', 'too many redirects'));
       finished = true;
       return fetchRemote(urlLib.resolve(target, res.headers.location), redirects - 1, done);
     }
-    if (res.statusCode !== 200) { res.resume(); return finish(new Error('HTTP ' + res.statusCode)); }
+    if (res.statusCode !== 200) { res.resume(); return finish(problem('status', res.statusCode)); }
     readBody(res, function (err, text) {
-      finish(err && err.message === 'too large' ? new Error('Datei ist größer als 5 MB') : err, text);
+      finish(err && err.message === 'too large' ? problem('tooLarge') : err, text);
     });
   });
-  req.setTimeout(15000, function () { finish(new Error('Zeitüberschreitung')); req.abort(); });
-  req.on('error', finish);
+  req.setTimeout(15000, function () { finish(problem('timeout')); req.abort(); });
+  req.on('error', function (e) { finish(problem('failed', e.message)); });
+}
+
+function problem(code, detail) {
+  var e = new Error(code);
+  e.detail = detail;
+  return e;
 }
 
 function handleLocal(req, res, path, query) {
@@ -195,9 +241,21 @@ function handleLocal(req, res, path, query) {
     });
     return undefined;
   }
+  if (path === '/api/local/result') {
+    settle(Number(query.id), query.error
+      ? { ok: false, error: String(query.error), detail: String(query.detail || '') }
+      : { ok: true, shown: true, title: String(query.title || '') });
+    return send(res, 200, { ok: true }, headers);
+  }
+  if (path === '/api/local/config') {
+    pinRequired = query.pin === '1';
+    theme = query.theme === 'light' ? 'light' : 'dark';
+    guide = query.guide === '1';
+    return send(res, 200, { ok: true }, headers);
+  }
   if (path === '/api/local/fetch') {
     return fetchRemote(String(query.url || ''), 5, function (err, text) {
-      if (err) return send(res, 502, { error: err.message }, headers);
+      if (err) return send(res, 502, { error: err.message, detail: err.detail }, headers);
       send(res, 200, { text: text }, headers);
     });
   }
@@ -213,36 +271,45 @@ function handle(req, res) {
   var path = parsed.pathname;
 
   if (path.indexOf('/api/local/') === 0) return handleLocal(req, res, path, parsed.query);
+  if (!isOwnPage(req)) return send(res, 403, { error: 'origin' });
+  if (req.method === 'GET' && path === '/api/state') {
+    return send(res, 200, { version: VERSION, pinRequired: pinRequired, theme: theme, guide: guide });
+  }
   if (req.method === 'GET' && path === '/') {
     return send(res, 200, uploadPage, {
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
     });
   }
-  if (req.method !== 'POST' || (path !== '/api/doc' && path !== '/api/url')) {
-    return send(res, 404, { error: 'Nicht gefunden' });
+  if (req.method !== 'POST' || (path !== '/api/doc' && path !== '/api/url' && path !== '/api/setting')) {
+    return send(res, 404, { error: 'failed', detail: path });
   }
 
   var denied = checkPin(req);
   return readBody(req, function (err, text) {
-    if (denied === 429) return send(res, 429, { error: 'Zu viele falsche PINs. Bitte eine Minute warten.' });
-    if (denied) return send(res, 401, { error: 'Die PIN stimmt nicht. Sie steht auf dem TV.' });
-    if (err && err.message === 'too large') return send(res, 413, { error: 'Das Dokument ist größer als 5 MB.' });
+    if (denied === 429) return send(res, 429, { error: 'locked' });
+    if (denied) return send(res, 401, { error: 'pin' });
+    if (err && err.message === 'too large') return send(res, 413, { error: 'tooLarge' });
     if (err) return undefined;
-    if (!text.trim()) return send(res, 400, { error: 'Es wurde kein Inhalt gesendet.' });
+    if (!text.trim()) return send(res, 400, { error: 'empty' });
+    if (path === '/api/setting') {
+      var setting = /^(?:theme=(?:dark|light)|guide=(?:on|off))$/.test(text) && text.split('=');
+      if (!setting) return send(res, 400, { error: 'failed', detail: text.slice(0, 40) });
+      return push({ type: 'setting', name: setting[0], value: setting[1] }, res);
+    }
     if (path === '/api/url') {
       var link = text.trim();
-      if (!/^https?:\/\/\S+$/i.test(link)) return send(res, 400, { error: 'Bitte eine Adresse mit http:// oder https:// senden.' });
-      return send(res, 200, { ok: true, visible: push({ type: 'url', url: link }) });
+      if (!/^https?:\/\/\S+$/i.test(link)) return send(res, 400, { error: 'address' });
+      return push({ type: 'url', url: link }, res);
     }
     var name = String(parsed.query.name || '').slice(0, 120);
-    return send(res, 200, { ok: true, visible: push({ type: 'doc', name: name, text: text }) });
+    return push({ type: 'doc', name: name, text: text }, res);
   });
 }
 
 function listen(index) {
   var s = http.createServer(function (req, res) {
     try { handle(req, res); } catch (e) {
-      try { send(res, 500, { error: 'Interner Fehler' }); } catch (e2) { res.end(); }
+      try { send(res, 500, { error: 'failed', detail: e.message }); } catch (e2) { res.end(); }
     }
   });
   s.on('error', function () {
@@ -262,6 +329,7 @@ function start() {
   if (server || starting) return;
   starting = true;
   pin = String(1000 + require('crypto').randomBytes(4).readUInt32BE(0) % 9000);
+  pinRequired = false; // die App schaltet sie nach dem Verbinden bei Bedarf ein
   wrongPins = {};
   listen(0);
   // Ist die App zu, soll auch kein Server im Heimnetz weiterlaufen.
@@ -272,6 +340,7 @@ function start() {
 
 function stop() {
   clearInterval(idleTimer);
+  Object.keys(pending).forEach(function (id) { settle(id, { ok: true, shown: false }); });
   flushWaiting();
   if (server) server.close();
   server = null;

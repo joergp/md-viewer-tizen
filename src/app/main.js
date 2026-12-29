@@ -1,9 +1,11 @@
 import qrcode from 'qrcode-generator';
 import { render, titleOf } from './markdown.js';
 import { allDocs, saveDoc, removeDoc, loadSettings, saveSettings } from './store.js';
-import { receive, loadUrl } from './receiver.js';
+import { receive, loadUrl, configure } from './receiver.js';
+import { drawDiagrams } from './diagrams.js';
+import { objectsIn } from './guide.js';
 import * as usb from './usb.js';
-import example from './example.md';
+import { t, setLanguage, languageChoices, languageLabel, currentLanguage, helpText, explain } from './i18n.js';
 
 // Einmal am Anfang holen: Dokumente können später Elemente mit gleicher id enthalten.
 const ui = {};
@@ -11,7 +13,7 @@ Array.from(document.querySelectorAll('[id]')).forEach((el) => { ui[el.id] = el; 
 
 const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, ESC: 27, IME_OK: 65376, IME_CANCEL: 65385,
   PAGE_UP: 33, PAGE_DOWN: 34, CH_UP: 427, CH_DOWN: 428 };
-const SIZES = ['Sehr klein', 'Klein', 'Mittel', 'Groß', 'Sehr groß'];
+const SIZES = 5;
 
 const settings = loadSettings();
 let screen = 'home';
@@ -21,6 +23,8 @@ let focused = null;
 let usbPath = [];
 
 /* ---------- Kleine Helfer ---------- */
+
+const failure = (e) => (typeof e.code === 'string' ? explain(e) : t('error.failed', explain(e)));
 
 let toastTimer;
 function toast(text) {
@@ -111,23 +115,22 @@ function show(name) {
 }
 
 function describe(d) {
-  const t = new Date(d.time);
-  const two = (n) => (n < 10 ? '0' : '') + n;
-  const when = two(t.getDate()) + '.' + two(t.getMonth() + 1) + '.' + t.getFullYear() + ', ' + two(t.getHours()) + ':' + two(t.getMinutes());
-  const from = { phone: 'Gesendet', usb: 'USB', url: 'Web' }[d.source] || '';
+  const when = new Date(d.time).toLocaleString(currentLanguage(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const from = t('source.' + d.source);
   return from + ' · ' + when;
 }
 
 async function refreshLibrary() {
   const index = focused ? Array.from(ui.docs.children).indexOf(focused) : -1;
   const docs = await allDocs();
-  fill(ui.docs, docs.map((d) => item(d.title, describe(d), () => openDoc(d))), 'Noch keine Dokumente. Scanne den QR-Code, um das erste zu senden.');
-  if (index >= 0 && screen === 'home') focus(ui.docs.querySelectorAll('.f')[index] || ui.openUsb);
+  fill(ui.docs, docs.map((d) => item(d.title, describe(d), () => openDoc(d))), t('home.empty'));
+  if (index >= 0 && screen === 'home') focus(ui.docs.querySelectorAll('.f')[index] || ui.openUrl);
 }
 
 async function goHome() {
   leaveDoc();
   show('home');
+  applyGuide();
   await refreshLibrary();
   const first = ui.docs.querySelector('.f');
   if (first && screen === 'home') focus(first);
@@ -165,10 +168,70 @@ function scrollTo(y, instant) {
 const scrollBy = (dy) => scrollTo((frame ? target : ui.scroll.scrollTop) + dy);
 const jump = (el, instant) => scrollTo(el.getBoundingClientRect().top + ui.scroll.scrollTop - 48, instant);
 
+/* ---------- Hervorheben-Modus ---------- */
+
+let objects = [];
+let current = 0;
+
+function select(index, instant) {
+  if (!objects.length) return;
+  if (objects[current]) objects[current].classList.remove('current');
+  current = Math.max(0, Math.min(objects.length - 1, index));
+  const el = objects[current];
+  el.classList.add('current');
+  const box = el.getBoundingClientRect();
+  const view = ui.scroll.clientHeight;
+  // Mittig zeigen; was höher als der Bildschirm ist, beginnt oben.
+  scrollTo(box.top + ui.scroll.scrollTop - Math.max(48, (view - box.height) / 2), instant);
+}
+
+/* Bei Objekten, die höher als der Bildschirm sind, erst darin weiterscrollen. */
+function stepObject(by) {
+  const view = ui.scroll.clientHeight;
+  const box = objects[current].getBoundingClientRect();
+  const ahead = target - ui.scroll.scrollTop;
+  if (box.height > view - 96) {
+    if (by > 0 && box.bottom - ahead > view) return scrollBy(view * 0.7);
+    if (by < 0 && box.top - ahead < 0) return scrollBy(-view * 0.7);
+  }
+  return select(current + by);
+}
+
+function firstVisible() {
+  const i = objects.findIndex((el) => el.getBoundingClientRect().bottom > 60);
+  return i < 0 ? 0 : i;
+}
+
+/* Beim Kochen drückt lange niemand eine Taste: in diesem Modus den Bildschirmschoner aussetzen. */
+function screenSaver(allowed) {
+  try {
+    const state = webapis.appcommon.AppCommonScreenSaverState;
+    webapis.appcommon.setScreenSaver(allowed ? state.SCREEN_SAVER_ON : state.SCREEN_SAVER_OFF);
+  } catch (e) { /* Browser oder nicht unterstützt */ }
+}
+
+function applyGuide(index) {
+  const on = settings.guide && screen === 'reader';
+  objects.forEach((el) => el.classList.remove('object', 'current'));
+  objects = on ? objectsIn(ui.content) : [];
+  objects.forEach((el) => el.classList.add('object'));
+  ui.content.classList.toggle('guided', objects.length > 0);
+  screenSaver(!on);
+  if (objects.length) select(index === undefined ? firstVisible() : index, true);
+}
+
+function setGuide(on) {
+  settings.guide = on;
+  applySettings();
+  configure(settings);
+  if (screen === 'reader') applyGuide();
+}
+
 function leaveDoc() {
   if (doc && screen === 'reader' && doc.id !== 'example') {
     const max = maxScroll();
     doc.position = max > 0 ? ui.scroll.scrollTop / max : 0;
+    if (objects.length) doc.current = current;
     saveDoc(doc);
   }
   doc = null;
@@ -179,7 +242,16 @@ function openDoc(d) {
   doc = d;
   show('reader');
   headings = render(d.text, ui.content, d.url);
-  scrollTo((d.position || 0) * maxScroll(), true);
+  const restore = () => scrollTo((d.position || 0) * maxScroll(), true);
+  restore();
+  if (settings.guide) applyGuide(d.current || 0);
+  // Diagramme ändern die Höhe; die Lesestelle nur nachziehen, wenn noch niemand gescrollt hat.
+  const before = target;
+  drawDiagrams(ui.content, settings.theme).then((drawn) => { 
+    if (!drawn || doc !== d) return;
+    if (settings.guide) applyGuide(current);
+    else if (target === before) restore();
+  });
 }
 
 /* Gleiche Quelle ersetzt das vorhandene Dokument, damit man Änderungen erneut senden kann. */
@@ -188,24 +260,32 @@ async function addDoc({ source, name, url, text }) {
   const d = {
     id: known ? known.id : Date.now() + '-' + Math.random().toString(36).slice(2, 8),
     source, name: name || '', url: url || '', text,
-    title: titleOf(text, name), time: Date.now(), position: known ? known.position : 0,
+    title: titleOf(text, name), time: Date.now(), position: known ? known.position : 0, current: known ? known.current : 0,
   };
   if (doc && doc.id === d.id && screen === 'reader') {
     d.position = maxScroll() > 0 ? ui.scroll.scrollTop / maxScroll() : 0;
+    d.current = current;
     doc = null;
   }
   await saveDoc(d);
   openDoc(d);
+  return d.title;
 }
 
 async function addFromUrl(url) {
-  toast('Wird geladen …');
+  toast(t('url.loading'));
   try {
     const r = await loadUrl(url);
-    await addDoc({ source: 'url', url: r.url, name: decodeURIComponent(r.url.split(/[?#]/)[0].split('/').pop()), text: r.text });
+    const name = r.url.split(/[?#]/)[0].split('/').pop();
+    const title = await addDoc({ source: 'url', url: r.url, name, text: r.text });
     ui.toast.hidden = true;
-  } catch (e) { toast('Laden hat nicht geklappt: ' + (e.message || e.name)); }
+    return title;
+  } catch (e) {
+    toast(failure(e));
+    throw e;
+  }
 }
+const openWeb = (url) => addFromUrl(url).catch(() => {}); // der Hinweis steht schon auf dem Bildschirm
 
 /* ---------- Menü ---------- */
 
@@ -213,29 +293,42 @@ function applySettings() {
   document.body.setAttribute('data-theme', settings.theme);
   document.body.setAttribute('data-size', settings.size);
   saveSettings(settings);
+  ui.pinLine.hidden = !settings.pin;
 }
+
+function setTheme(theme) {
+  settings.theme = theme;
+  applySettings();
+  configure(settings);
+  if (screen === 'reader') drawDiagrams(ui.content, theme);
+}
+
+const themeItem = (redraw) => item(t(settings.theme === 'dark' ? 'menu.light' : 'menu.dark'), '', () => {
+  setTheme(settings.theme === 'dark' ? 'light' : 'dark');
+  redraw();
+});
+
+const guideItem = (redraw) => item(t(settings.guide ? 'menu.guideOff' : 'menu.guideOn'),
+  settings.guide ? '' : t('menu.guideHint'), () => { setGuide(!settings.guide); redraw(); });
 
 function changeSize(by) {
   const at = maxScroll() > 0 ? ui.scroll.scrollTop / maxScroll() : 0;
-  settings.size = Math.max(0, Math.min(SIZES.length - 1, settings.size + by));
+  settings.size = Math.max(0, Math.min(SIZES - 1, settings.size + by));
   applySettings();
-  scrollTo(at * maxScroll(), true);
+  if (objects.length) select(current, true); else scrollTo(at * maxScroll(), true);
   drawMenu(by > 0 ? 0 : 1);
 }
 
 function drawMenu(focusIndex) {
   const actions = [
-    item('Schrift größer', SIZES[settings.size], () => changeSize(1)),
-    item('Schrift kleiner', '', () => changeSize(-1)),
-    item(settings.theme === 'dark' ? 'Heller Hintergrund' : 'Dunkler Hintergrund', '', () => {
-      settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
-      applySettings();
-      drawMenu(2);
-    }),
+    item(t('menu.bigger'), t('menu.size' + settings.size), () => changeSize(1)),
+    item(t('menu.smaller'), '', () => changeSize(-1)),
+    themeItem(() => drawMenu(2)),
+    guideItem(() => drawMenu(3)),
   ];
-  if (doc.source === 'url') actions.push(item('Neu laden', '', () => { closeMenu(); addFromUrl(doc.url); }));
+  if (doc.source === 'url') actions.push(item(t('menu.reload'), '', () => { closeMenu(); openWeb(doc.url); }));
   if (doc.id !== 'example') {
-    actions.push(item('Vom TV löschen', '', async () => {
+    actions.push(item(t('menu.delete'), '', async () => {
       const id = doc.id;
       doc = null;
       await removeDoc(id);
@@ -249,38 +342,66 @@ function drawMenu(focusIndex) {
 function openMenu() {
   ui.menu.hidden = false;
   ui.tocTitle.hidden = !headings.length;
-  fill(ui.toc, headings.map((h) => item(h.text, '', () => { closeMenu(); jump(h.el); }, 'l' + h.level)));
+  fill(ui.toc, headings.map((h) => item(h.text, '', () => {
+    closeMenu();
+    if (objects.indexOf(h.el) >= 0) select(objects.indexOf(h.el)); else jump(h.el);
+  }, 'l' + h.level)));
   drawMenu(0);
+}
+
+function openSettings(focusIndex) {
+  ui.menu.hidden = false;
+  ui.tocTitle.hidden = true;
+  fill(ui.toc, []);
+  const actions = [
+    themeItem(() => openSettings(0)),
+    guideItem(() => openSettings(1)),
+    item(t(settings.pin ? 'menu.pinOff' : 'menu.pinOn'), t(settings.pin ? 'menu.pinHintOn' : 'menu.pinHintOff'), async () => {
+        settings.pin = !settings.pin;
+        applySettings();
+        await configure(settings);
+        if (link) drawReady(link);
+        openSettings(2);
+      }),
+    item(t('menu.language', languageLabel(settings.lang)), '', () => {
+      settings.lang = languageChoices[(languageChoices.indexOf(settings.lang) + 1) % languageChoices.length];
+      applySettings();
+      applyLanguage();
+      openSettings(3);
+    }),
+  ];
+  fill(ui.menuActions, actions);
+  focus(actions[focusIndex]);
 }
 
 function closeMenu() {
   ui.menu.hidden = true;
-  focus(null);
+  focus(screen === 'home' ? ui.openSettings : null);
 }
 
 /* ---------- USB ---------- */
 
-function usbName(dir) { return dir.name || 'USB-Stick'; }
+const usbName = (dir) => dir.name || t('home.usb');
 
 async function drawUsb() {
   const dir = usbPath[usbPath.length - 1];
-  ui.usbTitle.textContent = dir ? usbName(dir) : 'USB-Stick';
+  ui.usbTitle.textContent = dir ? usbName(dir) : t('home.usb');
   try {
     if (!dir) {
       const found = await usb.sticks();
       if (found.length === 1) { usbPath.push(found[0]); return drawUsb(); }
-      fill(ui.usbList, found.map((d, i) => item('USB-Stick ' + (i + 1), d.fullPath, () => { usbPath.push(d); drawUsb(); })),
-        'Kein USB-Stick gefunden. Stecke einen Stick mit .md-Dateien ein.');
+      fill(ui.usbList, found.map((d, i) => item(t('usb.stick', i + 1), d.fullPath, () => { usbPath.push(d); drawUsb(); })),
+        t('usb.none'));
     } else {
       const list = await usb.entries(dir);
-      fill(ui.usbList, list.map((f) => item(f.name, f.isDirectory ? 'Ordner' : '', async () => {
+      fill(ui.usbList, list.map((f) => item(f.name, f.isDirectory ? t('usb.folder') : '', async () => {
         if (f.isDirectory) { usbPath.push(f); return drawUsb(); }
-        try { await addDoc(Object.assign({ source: 'usb' }, await usb.read(f))); } catch (e) { toast('Datei nicht lesbar: ' + (e.message || e.name)); }
+        try { await addDoc(Object.assign({ source: 'usb' }, await usb.read(f))); } catch (e) { toast(failure(e)); }
         return undefined;
-      })), 'In diesem Ordner liegen keine Markdown-Dateien.');
+      })), t('usb.empty'));
     }
   } catch (e) {
-    fill(ui.usbList, [], 'USB-Stick nicht lesbar: ' + (e.message || e.name));
+    fill(ui.usbList, [], failure(e));
   }
   if (screen === 'usb') focusFirst(ui.usb);
   return undefined;
@@ -325,6 +446,10 @@ document.addEventListener('keydown', (e) => {
       [KEY.PAGE_UP]: () => scrollBy(-page), [KEY.PAGE_DOWN]: () => scrollBy(page),
       [KEY.OK]: openMenu,
     };
+    if (objects.length) {
+      actions[KEY.UP] = actions[KEY.LEFT] = () => stepObject(-1);
+      actions[KEY.DOWN] = actions[KEY.RIGHT] = () => stepObject(1);
+    }
     if (actions[key]) { e.preventDefault(); actions[key](); }
     return;
   }
@@ -351,16 +476,28 @@ ui.content.addEventListener('click', (e) => {
 
 /* ---------- Start ---------- */
 
-function drawReady({ ip, port, pin }) {
+let status = () => t('send.starting');
+
+function applyLanguage() {
+  setLanguage(settings.lang);
+  ui.sendStatus.textContent = status();
+  refreshLibrary();
+}
+
+let link = null;
+function drawReady(info) {
+  link = info;
+  const { ip, port, pin } = info;
   if (!ip) {
     ui.sendReady.hidden = true;
     ui.sendStatus.hidden = false;
-    ui.sendStatus.textContent = 'Der TV ist nicht im Netzwerk. USB-Stick geht trotzdem.';
+    status = () => t('send.offline');
+    ui.sendStatus.textContent = status();
     return;
   }
   const url = 'http://' + ip + ':' + port;
   const qr = qrcode(0, 'M');
-  qr.addData(url + '/#k=' + pin);
+  qr.addData(url + (settings.pin ? '/#k=' + pin : ''));
   qr.make();
   ui.qr.innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
   ui.address.textContent = url;
@@ -371,36 +508,45 @@ function drawReady({ ip, port, pin }) {
 
 ui.openUsb.onclick = openUsb;
 ui.openUrl.onclick = () => { show('url'); ui.urlInput.focus(); };
-ui.openHelp.onclick = () => openDoc({ id: 'example', text: example });
-ui.urlGo.onclick = () => { if (ui.urlInput.value.trim()) addFromUrl(ui.urlInput.value); };
+ui.openSettings.onclick = () => openSettings(0);
+ui.openHelp.onclick = () => openDoc({ id: 'example', text: helpText() });
+ui.urlGo.onclick = () => { if (ui.urlInput.value.trim()) openWeb(ui.urlInput.value); };
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && doc && screen === 'reader') { const d = doc; leaveDoc(); doc = d; }
 });
 
 applySettings();
+applyLanguage();
 show('home');
-refreshLibrary();
 
 // Wird von index.html aufgerufen, sobald die Oberfläche steht. Jeder TV-Aufruf einzeln, damit ein Hänger zuzuordnen ist.
 window.startReceiver = () => {
-  bootStep('Fernbedienung');
+  bootStep('tvinputdevice');
   setTimeout(() => {
     try { tizen.tvinputdevice.registerKeyBatch(['ChannelUp', 'ChannelDown']); } catch (e) { /* Browser */ }
-    bootStep('Empfangsdienst');
+    bootStep('service');
     setTimeout(runReceiver, 1000);
   }, 100);
 };
 
 function runReceiver() {
   receive({
-    onReady: (info) => { drawReady(info); bootDone(); },
+    onReady: async (info) => { await configure(settings); drawReady(info); bootDone(); },
     onError: (e) => {
       bootDone();
       ui.sendReady.hidden = true;
       ui.sendStatus.hidden = false;
-      ui.sendStatus.textContent = 'Empfang vom Handy ist gerade nicht möglich (' + (e.message || e.name) + '). USB-Stick und Webadresse gehen trotzdem.';
+      status = () => t('send.failed', explain(e));
+      ui.sendStatus.textContent = status();
     },
-    onItem: (i) => (i.type === 'url' ? addFromUrl(i.url) : addDoc({ source: 'phone', name: i.name, text: i.text })),
+    onItem: (i) => {
+      if (i.type === 'setting') {
+        if (i.name === 'theme') { setTheme(i.value); return ''; }
+        setGuide(i.value === 'on');
+        return '';
+      }
+      return i.type === 'url' ? addFromUrl(i.url) : addDoc({ source: 'phone', name: i.name, text: i.text });
+    },
   });
 }

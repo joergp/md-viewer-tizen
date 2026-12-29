@@ -1,4 +1,6 @@
 /* USB-Speicher über das Tizen-Dateisystem. */
+import { fail } from './i18n.js';
+
 const MARKDOWN = /\.(md|markdown|mdown|mkd|txt)$/i;
 
 const call = (fn) => new Promise((resolve, reject) => {
@@ -6,7 +8,7 @@ const call = (fn) => new Promise((resolve, reject) => {
 });
 
 export async function sticks() {
-  if (!window.tizen || !tizen.filesystem) throw new Error('Kein USB-Zugriff auf diesem Gerät');
+  if (!window.tizen || !tizen.filesystem) throw fail('noUsb');
   const all = await call((ok, bad) => tizen.filesystem.listStorages(ok, bad));
   const usb = all.filter((s) => /^removable/i.test(s.label) && s.state === 'MOUNTED');
   const dirs = [];
@@ -24,7 +26,7 @@ export async function entries(dir) {
 }
 
 export async function read(file) {
-  if (file.fileSize > 5 * 1024 * 1024) throw new Error('Datei ist größer als 5 MB');
+  if (file.fileSize > 5 * 1024 * 1024) throw fail('tooLarge');
   const text = await call((ok, bad) => file.readAsText(ok, bad, 'UTF-8'));
   return { name: file.name, url: file.toURI(), text: text.replace(/^\uFEFF/, '') };
 }

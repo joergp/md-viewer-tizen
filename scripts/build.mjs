@@ -30,12 +30,14 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 // Chromium 56 = TV-Modelle ab 2018 (Tizen 4.0)
 await build({ ...common, entryPoints: [path.join(root, 'src/app/main.js')], outfile: path.join(out, 'main.js'), format: 'iife', plugins: [oldRegex], target: 'chrome56' });
+// Mermaid braucht ohnehin einen neueren Browser (ab etwa Modelljahr 2020); ältere zeigen den Quelltext.
+await build({ ...common, entryPoints: [path.join(root, 'src/diagrams/mermaid.js')], outfile: path.join(out, 'mermaid.js'), format: 'iife', target: 'chrome69' });
 await build({ ...common, entryPoints: [path.join(root, 'src/service/service.js')], outfile: path.join(out, 'service/service.js'), platform: 'node', format: 'cjs', target: 'node4' });
 parse(fs.readFileSync(path.join(out, 'main.js'), 'utf8'), { ecmaVersion: 2017 });
 parse(fs.readFileSync(path.join(out, 'service/service.js'), 'utf8'), { ecmaVersion: 5 });
 for (const f of ['index.html', 'style.css', 'icon.png']) fs.copyFileSync(path.join(root, 'src/app', f), path.join(out, f));
 const page = path.join(out, 'index.html');
-fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('__VERSION__', version));
+fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/__VERSION__/g, version));
 const config = fs.readFileSync(path.join(root, 'config.xml'), 'utf8').replace('version="0.0.0"', `version="${version}"`);
 fs.writeFileSync(path.join(out, 'config.xml'), config);
 
@@ -49,7 +51,7 @@ function pack(name, files) {
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const files = {};
-for (const f of ['config.xml', 'icon.png', 'index.html', 'main.js', 'service/service.js', 'style.css']) {
+for (const f of ['config.xml', 'icon.png', 'index.html', 'main.js', 'mermaid.js', 'service/service.js', 'style.css']) {
   files[f] = entry(fs.readFileSync(path.join(out, f)));
 }
 pack('MarkdownViewer.wgt', files);

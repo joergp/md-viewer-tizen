@@ -3,15 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>An den TV senden</title>
+<title>Markdown Viewer</title>
 <style>
-  :root { --bg:#f5f4f0; --card:#fff; --ink:#1d2226; --soft:#59636b; --line:#d5d3cb; --accent:#0b6b5e; --on:#fff; --bad:#a8261b; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#14181b; --card:#1e2428; --ink:#eceae4; --soft:#a4adb3; --line:#384147; --accent:#6fd0bf; --on:#0d1a18; --bad:#ff9d92; }
-  }
+  :root { color-scheme:light; --bg:#f5f4f0; --card:#fff; --ink:#1d2226; --soft:#59636b; --line:#d5d3cb; --accent:#0b6b5e; --on:#fff; --bad:#a8261b; --onbad:#fff; }
+  :root.dark { color-scheme:dark; --bg:#14181b; --card:#1e2428; --ink:#eceae4; --soft:#a4adb3; --line:#384147; --accent:#6fd0bf; --on:#0d1a18; --bad:#ff9d92; --onbad:#2a0b08; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  main { max-width:640px; margin:0 auto; padding:24px 16px 120px; }
+  main { max-width:640px; margin:0 auto; padding:24px 16px 48px; }
   h1 { font-size:26px; line-height:1.2; margin:0 0 20px; }
   section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
   label, h2 { display:block; font-size:17px; font-weight:600; margin:0 0 8px; }
@@ -22,75 +20,157 @@
   :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   .drag { outline:3px dashed var(--accent); }
   #pin { max-width:160px; font-size:24px; letter-spacing:.2em; }
-  #msg { position:fixed; left:0; right:0; bottom:0; padding:16px; text-align:center; background:var(--card); border-top:1px solid var(--line); font-weight:600; }
-  #msg.bad { color:var(--bad); }
+  .pair { display:flex; }
+  .pair button { flex:1; margin:0; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:8px 0 0 8px; }
+  .pair button + button { border-radius:0 8px 8px 0; border-left:0; }
+  .pair button[aria-pressed="true"] { background:var(--accent); color:var(--on); border-color:var(--accent); }
+  .msg { margin:12px 0 0; padding:12px 16px; border-radius:8px; border:1px solid var(--line); font-weight:600; overflow-wrap:anywhere; }
+  .msg.good { background:var(--accent); color:var(--on); border-color:var(--accent); }
+  .msg.bad { background:var(--bad); color:var(--onbad); border-color:var(--bad); }
+  #guideTitle { margin-top:20px; }
+  #guideHint { margin:0 0 12px; color:var(--soft); font-size:15px; }
+  footer { color:var(--soft); font-size:15px; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Markdown an den TV senden</h1>
-  <section id="pinbox">
-    <label for="pin">PIN vom TV-Bildschirm</label>
+  <h1 data-t="web.title"></h1>
+  <section id="pinbox" hidden>
+    <label for="pin" data-t="web.pin"></label>
     <input id="pin" inputmode="numeric" autocomplete="off" maxlength="4">
   </section>
   <section>
-    <label for="text">Text einfügen</label>
-    <textarea id="text" spellcheck="false" placeholder="# Überschrift"></textarea>
-    <button id="sendText">Text senden</button>
+    <label for="text" data-t="web.text"></label>
+    <textarea id="text" spellcheck="false"></textarea>
+    <button id="sendText" data-t="web.sendText"></button>
   </section>
   <section id="drop">
-    <label for="file">Datei auswählen</label>
+    <label for="file" data-t="web.file"></label>
     <input id="file" type="file" multiple>
   </section>
   <section>
-    <label for="url">Link zu einer .md-Datei</label>
+    <label for="url" data-t="web.url"></label>
     <input id="url" type="url" inputmode="url" autocapitalize="off" placeholder="https://github.com/…/README.md">
-    <button id="sendUrl">Link senden</button>
+    <button id="sendUrl" data-t="web.sendUrl"></button>
   </section>
+  <section id="look">
+    <h2 data-t="web.look"></h2>
+    <div class="pair">
+      <button data-set="theme=light" aria-pressed="false" data-t="web.light"></button>
+      <button data-set="theme=dark" aria-pressed="false" data-t="web.dark"></button>
+    </div>
+    <h2 id="guideTitle" data-t="web.guide"></h2>
+    <p id="guideHint" data-t="web.guideHint"></p>
+    <div class="pair" role="group" aria-labelledby="guideTitle">
+      <button data-set="guide=off" aria-pressed="false" data-t="web.off"></button>
+      <button data-set="guide=on" aria-pressed="false" data-t="web.on"></button>
+    </div>
+  </section>
+  <footer id="version"></footer>
 </main>
-<div id="msg" role="status" hidden></div>
 <script>
 (function () {
   function $(id) { return document.getElementById(id); }
+
+  var texts = __TEXTS__;
+  var lang = (navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : [navigator.language || 'en'])
+    .map(function (l) { return l.slice(0, 2).toLowerCase(); })
+    .filter(function (l) { return texts[l]; })[0] || 'en';
+  function t(key, value) {
+    return (texts[lang][key] || texts.en[key] || key).replace('{0}', function () { return value === undefined ? '' : value; });
+  }
+  document.documentElement.lang = lang;
+  document.title = t('web.title');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = t(el.getAttribute('data-t')); });
+  $('text').placeholder = t('web.textPlaceholder');
+
   var m = /k=(\d{4})/.exec(location.hash);
-  if (m) { $('pin').value = m[1]; $('pinbox').hidden = true; }
+  if (m) $('pin').value = m[1];
 
-  function say(text, bad) { $('msg').hidden = false; $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; }
+  function mark(setting) {
+    var name = setting.split('=')[0];
+    if (name === 'theme') document.documentElement.className = setting.split('=')[1];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-set^="' + name + '="]'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-set') === setting));
+    });
+  }
 
-  function post(path, body, label) {
-    say(label + ' wird gesendet …');
+  function refresh() {
+    var x = new XMLHttpRequest();
+    x.open('GET', '/api/state');
+    x.onload = function () {
+      if (x.status !== 200) return;
+      var s = JSON.parse(x.responseText);
+      mark('theme=' + s.theme);
+      mark('guide=' + (s.guide ? 'on' : 'off'));
+      $('version').textContent = 'Markdown Viewer ' + s.version;
+      $('pinbox').hidden = !s.pinRequired || !!$('pin').value;
+    };
+    x.send();
+  }
+  refresh();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+
+  // Die Rückmeldung steht direkt im Abschnitt, in dem gesendet wurde.
+  function say(section, text, kind) {
+    Array.prototype.forEach.call(document.querySelectorAll('.msg'), function (el) {
+      if (el.parentNode !== section) el.parentNode.removeChild(el);
+    });
+    var el = section.querySelector('.msg');
+    if (!el) {
+      el = document.createElement('p');
+      el.setAttribute('role', 'status');
+      section.appendChild(el);
+    }
+    el.className = 'msg ' + (kind || '');
+    el.textContent = text;
+    if (el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: 'center' });
+  }
+
+  function post(path, body, section, name) {
+    var buttons = section.querySelectorAll('button');
+    function busy(on) { Array.prototype.forEach.call(buttons, function (b) { b.disabled = on; }); }
+    say(section, (name ? name + ': ' : '') + t('web.sending'));
+    busy(true);
     return new Promise(function (resolve) {
       var x = new XMLHttpRequest();
       x.open('POST', path);
       x.setRequestHeader('X-Pin', $('pin').value.trim());
       x.setRequestHeader('Content-Type', 'text/plain; charset=utf-8');
       x.onload = function () {
+        busy(false);
         var r = {};
         try { r = JSON.parse(x.responseText); } catch (e) {}
-        if (x.status === 200) {
-          say(r.visible ? label + ' ist auf dem TV.' : label + ' ist angekommen. Bitte die App auf dem TV öffnen.');
+        if (x.status === 200 && r.ok) {
+          if (!r.shown) say(section, t('web.waiting'));
+          else say(section, r.title ? t('web.sent', r.title) : t('web.changed'), 'good');
           return resolve(true);
         }
         if (x.status === 401) { $('pinbox').hidden = false; $('pin').focus(); }
-        say(r.error || 'Senden hat nicht geklappt.', true);
+        say(section, r.error ? t('error.' + r.error, r.detail) : t('error.failed', x.status), 'bad');
         resolve(false);
       };
       x.onerror = function () {
-        say('Der TV ist nicht erreichbar. Ist die App dort noch offen und das Gerät im selben WLAN?', true);
+        busy(false);
+        say(section, t('web.unreachable'), 'bad');
         resolve(false);
       };
       x.send(body);
     });
   }
 
-  $('sendText').onclick = function () { post('/api/doc', $('text').value, 'Text'); };
-  $('sendUrl').onclick = function () { post('/api/url', $('url').value, 'Link'); };
+  $('sendText').onclick = function () { post('/api/doc', $('text').value, this.parentNode); };
+  $('sendUrl').onclick = function () { post('/api/url', $('url').value, this.parentNode); };
+  $('look').onclick = function (e) {
+    var setting = e.target.getAttribute('data-set');
+    if (setting) post('/api/setting', setting, $('look')).then(function (ok) { if (ok) mark(setting); });
+  };
 
   function sendFiles(list) {
     Array.prototype.slice.call(list).reduce(function (before, file) {
       return before.then(function (ok) {
-        return ok && post('/api/doc?name=' + encodeURIComponent(file.name), file, file.name);
+        return ok && post('/api/doc?name=' + encodeURIComponent(file.name), file, $('drop'), file.name);
       });
     }, Promise.resolve(true)).then(function () { $('file').value = ''; });
   }
