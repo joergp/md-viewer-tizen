@@ -1,4 +1,4 @@
-// Startet Dienst und App ohne TV: http://localhost:8000 im Desktop-Browser öffnen.
+// Runs service and app without a TV: open http://localhost:8000 in a desktop browser.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

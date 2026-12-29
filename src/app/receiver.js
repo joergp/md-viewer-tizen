@@ -1,4 +1,4 @@
-/* Startet den Hintergrunddienst und holt per Long-Poll ab, was Handy oder PC schicken. */
+/* Starts the background service and long-polls for whatever a phone or PC sends. */
 import { fail, explain } from './i18n.js';
 
 const PORTS = [8765, 8766, 8767, 8768, 8769];
@@ -25,7 +25,7 @@ async function find() {
     try {
       const info = JSON.parse((await request(url + '/api/local/info', 1500)).text);
       if (info.app !== 'md-viewer') continue;
-      // Nach einem Update kann noch der alte Dienst laufen.
+      // After an update the old service may still be running.
       if (info.version !== __VERSION__) {
         await request(url + '/api/local/shutdown', 1500);
         await wait(1000);
@@ -33,20 +33,20 @@ async function find() {
       }
       base = url;
       return info;
-    } catch (e) { /* nächster Port */ }
+    } catch (e) { /* next port */ }
   }
   return null;
 }
 
 const limit = (promise, ms) => Promise.race([promise, wait(ms).then(() => { throw fail('timeout'); })]);
 
-/* Zwei Wege zum Start; je nach Tizen-Version funktioniert nur einer, und ein gemeldeter Erfolg heißt nicht, dass er läuft. */
+/* Two ways to start it; depending on the Tizen version only one works, and a reported success does not mean it is running. */
 const launchers = [
   ['launchAppControl', (id) => new Promise((resolve, reject) => {
     tizen.application.launchAppControl(
       new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'), id, resolve, reject);
   })],
-  // Als Text, weil alte Browser import() nicht parsen.
+  // As text, because old browsers cannot parse import().
   ['wrt:service', (id) => new Function('id', 'return import("wrt:service").then(function(s){return s.startService(id)})')(id)],
 ];
 
@@ -54,7 +54,7 @@ function tvIp(info) {
   try {
     const ip = webapis.network.getIp();
     if (/^\d+(\.\d+){3}$/.test(ip) && ip !== '0.0.0.0') return ip;
-  } catch (e) { /* Browser oder Recht fehlt */ }
+  } catch (e) { /* browser or missing privilege */ }
   return info.ips[0] || '';
 }
 
@@ -78,7 +78,7 @@ async function connect() {
   throw new Error(problems.join('; '));
 }
 
-/* Meldet PIN-Pflicht und Darstellung an den Dienst, damit die Sendeseite dazu passt. */
+/* Tells the service about the PIN and display settings so that the upload page matches. */
 export function configure({ pin, theme, guide }) {
   if (!base) return Promise.resolve();
   return request(base + '/api/local/config?pin=' + (pin ? 1 : 0) + '&theme=' + theme + '&guide=' + (guide ? 1 : 0), 3000).catch(() => {});
@@ -119,7 +119,7 @@ function rawUrl(url) {
     .replace(/^https?:\/\/gist\.github\.com\/([^/]+)\/([0-9a-f]+).*$/, 'https://gist.githubusercontent.com/$1/$2/raw');
 }
 
-/* Lädt ein Dokument aus dem Web: erst direkt, sonst über den Dienst (umgeht CORS). */
+/* Loads a document from the web: directly first, otherwise through the service (avoids CORS). */
 export async function loadUrl(input) {
   let url = input.trim();
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;

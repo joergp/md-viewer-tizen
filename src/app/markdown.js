@@ -6,16 +6,16 @@ import { t } from './i18n.js';
 
 function highlight(code, lang) {
   if (lang && hljs.getLanguage(lang)) {
-    try { return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value; } catch (e) { /* ohne Farben */ }
+    try { return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value; } catch (e) { /* without colours */ }
   }
   return '';
 }
 
-// Eingebettetes HTML ist in READMEs üblich. Es wird immer durch DOMPurify geleitet,
-// weil die App Zugriff auf TV-Schnittstellen hat.
+// Embedded HTML is common in READMEs. It always goes through DOMPurify
+// because the app has access to TV APIs.
 const md = new MarkdownIt({ html: DOMPurify.isSupported, linkify: true, highlight }).use(footnote);
 
-// style-Attribute werden entfernt, daher die Spaltenausrichtung als align ausgeben.
+// style attributes are removed, so output column alignment as align.
 md.renderer.rules.th_open = md.renderer.rules.td_open = (tokens, i, options, env, self) => {
   const m = /text-align:\s*(\w+)/.exec(tokens[i].attrGet('style') || '');
   if (m) tokens[i].attrs = [['align', m[1]]];
@@ -56,7 +56,7 @@ function resolveUrl(src, base) {
   try { return new URL(src, base).href; } catch (e) { return ''; }
 }
 
-/* Schreibt das Dokument nach `target` und liefert die Überschriften für das Inhaltsverzeichnis. */
+/* Writes the document to `target` and returns the headings for the table of contents. */
 export function render(text, target, base) {
   const html = md.render(splitFrontMatter(text).body);
   const clean = DOMPurify.isSupported

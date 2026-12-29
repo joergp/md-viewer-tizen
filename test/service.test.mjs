@@ -23,7 +23,7 @@ const raw = (path, headers) => new Promise((resolve, reject) => {
 
 before(async () => {
   service.onStart();
-  service.onRequest(); // darf keinen zweiten Server starten
+  service.onRequest(); // must not start a second server
   await new Promise((r) => setTimeout(r, 200));
   for (let port = 8765; port < 8770 && !info; port++) {
     base = `http://127.0.0.1:${port}`;
@@ -32,7 +32,7 @@ before(async () => {
 });
 after(() => service.onStop());
 
-test('alle Sprachen haben dieselben Texte', () => {
+test('all languages have the same texts', () => {
   const { en, ...others } = require('../src/i18n/languages.js');
   for (const [lang, texts] of Object.entries(others)) {
     assert.deepEqual(Object.keys(texts).sort(), Object.keys(en).sort(), lang);
@@ -40,13 +40,13 @@ test('alle Sprachen haben dieselben Texte', () => {
   }
 });
 
-test('liefert die Sendeseite aus', async () => {
+test('serves the upload page', async () => {
   const r = await fetch(base + '/');
   assert.equal(r.status, 200);
   assert.match(await r.text(), /Send Markdown to the TV/);
 });
 
-test('Dokument kommt mit Umlauten an und wird erst nach der Anzeige bestätigt', async () => {
+test('a document arrives with umlauts intact and is only confirmed once shown', async () => {
   const waiting = poll(0);
   await pause(50);
   const sent = post('/api/doc?name=' + encodeURIComponent('Grüße.md'), '\uFEFF# Schöne Grüße 🎄');
@@ -57,14 +57,14 @@ test('Dokument kommt mit Umlauten an und wird erst nach der Anzeige bestätigt',
   assert.deepEqual(await (await sent).json(), { ok: true, shown: true, title: 'Schöne Grüße 🎄' });
 });
 
-test('Fehler der App kommen beim Absender an', async () => {
+test('errors from the app reach the sender', async () => {
   const sent = post('/api/url', 'https://example.com/a.md');
   const { items } = await poll(1);
   await result(items[0].id, { error: 'status', detail: 404 });
   assert.deepEqual(await (await sent).json(), { ok: false, error: 'status', detail: '404' });
 });
 
-test('verarbeitete Dokumente werden nach einem Neustart der App nicht wiederholt', async () => {
+test('processed documents are not repeated after an app restart', async () => {
   const sent = post('/api/doc?name=b.md', '# B');
   const { items } = await poll(2);
   await result(items[0].id, { title: 'B' });
@@ -72,13 +72,13 @@ test('verarbeitete Dokumente werden nach einem Neustart der App nicht wiederholt
   assert.deepEqual((await poll(0)).items.map((i) => i.name), ['b.md']);
 });
 
-test('Links: nur http und https', async () => {
+test('links: only http and https', async () => {
   assert.equal((await post('/api/url', 'file:///etc/passwd')).status, 400);
 });
 
-test('fremde Webseiten können ohne PIN nichts senden', async () => {
+test('foreign web pages cannot send anything without a PIN', async () => {
   const own = base.replace('http://', '');
-  const status = (headers) => rawPost('/api/setting', 'theme=bunt', headers); // 400 = durchgelassen, aber ungültig
+  const status = (headers) => rawPost('/api/setting', 'theme=bunt', headers); // 400 = let through, but invalid
   assert.equal(await status({ Host: own, Origin: base }), 400);
   assert.equal(await status({ Host: own, Origin: 'https://evil.example' }), 403);
   assert.equal(await status({ Host: own, Origin: 'null' }), 403);
@@ -87,18 +87,18 @@ test('fremde Webseiten können ohne PIN nichts senden', async () => {
   assert.equal(await status({ Host: own, 'User-Agent': 'curl/8' }), 400);
 });
 
-test('leere und zu große Dokumente werden abgelehnt', async () => {
+test('empty and oversized documents are rejected', async () => {
   assert.equal((await post('/api/doc', '  ')).status, 400);
   assert.equal((await post('/api/doc', 'x'.repeat(5 * 1024 * 1024 + 1))).status, 413);
 });
 
-test('interne Schnittstelle weist fremde Webseiten und Hostnamen ab', async () => {
+test('the internal API rejects foreign web pages and host names', async () => {
   assert.equal(await raw('/api/local/info', { Origin: 'https://evil.example' }), 403);
   assert.equal(await raw('/api/local/info', { Host: 'evil.example' }), 403);
   assert.equal(await raw('/api/local/info', { Origin: 'file://' }), 200);
 });
 
-test('eingeschaltete PIN: falsche wird abgelehnt und nach fünf Versuchen gesperrt', async () => {
+test('PIN enabled: a wrong one is rejected and locked out after five attempts', async () => {
   await fetch(base + '/api/local/config?pin=1&theme=light');
   assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, pinRequired: true, theme: 'light', guide: false });
   assert.equal((await post('/api/setting', 'theme=bunt')).status, 401);

@@ -1,4 +1,4 @@
-/* Dokumente liegen in IndexedDB. Fällt sie aus, gilt die Liste nur bis zum Beenden. */
+/* Documents live in IndexedDB. If it fails, the list only lasts until the app is closed. */
 const MAX_DOCS = 50;
 let dbPromise = null;
 const memory = new Map();
@@ -28,7 +28,7 @@ function run(mode, action) {
 
 export async function allDocs() {
   let list = [];
-  try { list = await run('readonly', (s) => s.getAll()); } catch (e) { /* nur Speicher */ }
+  try { list = await run('readonly', (s) => s.getAll()); } catch (e) { /* memory only */ }
   memory.forEach((doc) => { if (!list.some((d) => d.id === doc.id)) list.push(doc); });
   return list.sort((a, b) => b.time - a.time);
 }
@@ -44,7 +44,7 @@ export async function saveDoc(doc) {
 
 export async function removeDoc(id) {
   memory.delete(id);
-  try { await run('readwrite', (s) => s.delete(id)); } catch (e) { /* nur Speicher */ }
+  try { await run('readwrite', (s) => s.delete(id)); } catch (e) { /* memory only */ }
 }
 
 const defaults = { theme: 'dark', size: 2, pin: false, guide: false, lang: 'auto' };
@@ -52,5 +52,5 @@ export function loadSettings() {
   try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem('settings'))); } catch (e) { return Object.assign({}, defaults); }
 }
 export function saveSettings(s) {
-  try { localStorage.setItem('settings', JSON.stringify(s)); } catch (e) { /* unwichtig */ }
+  try { localStorage.setItem('settings', JSON.stringify(s)); } catch (e) { /* not important */ }
 }

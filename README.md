@@ -1,75 +1,72 @@
-# Markdown Viewer für Samsung TV
+# Markdown Viewer for Samsung TV
 
-Eine Tizen-App, die Markdown-Dokumente auf dem Fernseher darstellt. Der TV stellt dafür selbst eine kleine Webseite im Heimnetz bereit, auf der man Text einfügen, eine Datei hochladen oder einen Link senden kann.
+A Tizen app that displays Markdown documents on the TV. The TV itself serves a small web page on the home network where you can paste text, upload a file or send a link.
 
-![Startseite auf dem TV](docs/start.png)
+![Start screen on the TV](docs/start.png)
 
-## Installieren mit Apps2Samsung
+## Installing with Apps2Samsung
 
-1. Am TV *Apps* öffnen, `12345` eingeben, *Developer Mode* einschalten und die IP des Rechners eintragen. Danach den TV neu starten.
-2. [`dist/MarkdownViewer.wgt`](dist/MarkdownViewer.wgt) herunterladen und in Apps2Samsung als eigene WGT-Datei installieren.
+Download [`dist/MarkdownViewer.wgt`](dist/MarkdownViewer.wgt) and install it in Apps2Samsung as a custom WGT file.
 
-Das Paket ist unsigniert, die Signatur muss Apps2Samsung beim Installieren erzeugen. Ab Tizen 7 ist dafür ein Samsung-Konto nötig. Vorgesehen ist die App für TVs ab Modelljahr 2018 (Tizen 4.0).
+The package is unsigned; Apps2Samsung has to sign it during installation. From Tizen 7 on, this requires a Samsung account. The app is intended for TVs from model year 2018 on (Tizen 4.0).
 
-Bleibt die App beim Laden stehen, zeigt [`dist/Starttest.wgt`](dist/Starttest.wgt), ob das Gerät eigene Pakete überhaupt startet. Unten links auf der Startseite steht beim Start der aktuelle Schritt oder die Fehlermeldung.
+## Getting documents onto the TV
 
-## Dokumente auf den TV bringen
-
-| Weg | So geht es |
+| Method | How it works |
 | --- | --- |
-| Handy oder PC | QR-Code auf der Startseite scannen, dann Text einfügen, Datei wählen oder Link senden |
-| Webadresse | Adresse einer `.md`-Datei am TV eingeben. Links zu GitHub, GitLab und Gist werden umgewandelt |
-| USB-Stick | `.md`-Dateien auf den Stick kopieren, *USB-Stick* wählen. Bilder neben der Datei werden angezeigt |
-| Kommandozeile | siehe unten |
+| Phone or PC | Scan the QR code on the start screen, then paste text, choose a file or send a link |
+| USB drive | Copy `.md` files to the drive and choose *USB drive*. Images next to the file are displayed |
+| Web address | Enter the address of an `.md` file on the TV. Links to GitHub, GitLab and Gist are converted |
+| Command line | See below |
 
 ```sh
-curl --data-binary @notizen.md "http://<TV-IP>:8765/api/doc?name=notizen.md"
+curl --data-binary @notes.md "http://<TV-IP>:8765/api/doc?name=notes.md"
 ```
 
-Ist die PIN eingeschaltet, kommt `-H "X-Pin: 1234"` dazu. Die Antwort kommt erst, wenn das Dokument auf dem Bildschirm ist.
+If the PIN is enabled, add `-H "X-Pin: 1234"`. The response arrives only once the document is on the screen.
 
-Wird eine Datei mit demselben Namen erneut gesendet, ersetzt sie die alte und der TV bleibt an derselben Stelle. Die letzten 50 Dokumente bleiben auf dem TV gespeichert.
+Sending a file with the same name again replaces the old one, and the TV stays at the same position. The last 50 documents are kept on the TV.
 
-## Fernbedienung beim Lesen
+## Remote control while reading
 
-Hoch und Runter scrollen, Links und Rechts oder die Kanaltasten blättern seitenweise. OK öffnet das Menü mit Inhaltsverzeichnis, Schriftgröße, Hell/Dunkel und Hervorheben. Zurück führt zur Startseite.
+Up and down scroll; left and right or the channel keys turn pages. OK opens the menu with the table of contents, font size, light/dark and highlighting. Back returns to the start screen.
 
-## Hervorheben
+## Highlighting
 
-Für Kochrezepte und Anleitungen: Hoch und Runter springen von Punkt zu Punkt (Überschrift, Absatz, Listenpunkt, Tabellenzeile, Bild, Codeblock, Diagramm), der aktuelle ist markiert, der Rest abgedunkelt. Links und Rechts blättern wie sonst; nach zehn Sekunden springt die Anzeige zur Markierung zurück, mit Hoch oder Runter wandert die Markierung auf die gezeigte Seite. Einschalten geht im Menü beim Lesen, in den Einstellungen und im Webformular.
+For recipes and instructions: up and down jump from item to item (heading, paragraph, list item, table row, image, code block, diagram). The current item is highlighted and the rest is dimmed. Left and right turn pages as usual; after ten seconds the view jumps back to the highlight, while up or down moves the highlight onto the page being shown. It can be switched on in the menu while reading, in the settings and in the web form.
 
-## Sprachen
+## Languages
 
-Deutsch und Englisch. Die App richtet sich nach der Sprache des Geräts, in den Einstellungen lässt sie sich festlegen. Das Webformular richtet sich nach dem Browser. Für eine weitere Sprache `src/i18n/<kürzel>.json` und `help.<kürzel>.md` anlegen und in `languages.js` und `src/app/i18n.js` eintragen; `npm test` prüft, ob alle Texte da sind.
+German and English. The app follows the language of the device; a fixed language can be chosen in the settings. The web form follows the browser. To add a language, create `src/i18n/<code>.json` and `help.<code>.md` and register them in `languages.js` and `src/app/i18n.js`; `npm test` checks that no text is missing.
 
-## Sicherheit
+## Security
 
-- Senden kann jedes Gerät im selben Netzwerk. Webseiten, die dort jemand geöffnet hat, können es nicht: Anfragen mit fremder Herkunft werden abgewiesen.
-- In den Einstellungen lässt sich eine PIN einschalten. Nach fünf Fehlversuchen ist ein Gerät eine Minute gesperrt.
-- Er läuft nur, während die App benutzt wird, und beendet sich spätestens etwa 100 Sekunden danach.
-- Die Übertragung im Heimnetz ist unverschlüsselt (HTTP).
-- HTML in Dokumenten wird bereinigt, Skripte werden nie ausgeführt.
+- Any device on the same network can send documents. Web pages that someone there has open cannot: requests from foreign origins are rejected.
+- A PIN can be enabled in the settings. After five failed attempts a device is locked out for one minute.
+- The web server runs only while the app is in use and shuts down about 100 seconds afterwards at the latest.
+- Transfers on the home network are unencrypted (HTTP).
+- HTML in documents is sanitised; scripts are never executed.
 
-## Grenzen
+## Limitations
 
-- Formeln werden als Text angezeigt.
-- Mermaid-Diagramme brauchen ein neueres Gerät, geprüft mit Chromium 85 (Tizen 6.5). Sonst erscheint ihr Quelltext.
-- Bei eingefügtem oder hochgeladenem Text erscheinen nur Bilder mit vollständiger Webadresse.
+- Formulas are shown as text.
+- Mermaid diagrams need a newer device; tested with Chromium 85 (Tizen 6.5). Otherwise their source is shown.
+- For pasted or uploaded text, only images with a full web address are displayed.
 
-## Entwickeln
+## Development
 
 ```sh
 npm install
-npm run dev    # http://localhost:8000, Dienst läuft lokal mit
+npm run dev    # http://localhost:8000, runs the service locally as well
 npm test
-npm run build  # erzeugt dist/MarkdownViewer.wgt
+npm run build  # creates dist/MarkdownViewer.wgt
 ```
 
-- `src/app` ist die Oberfläche auf dem TV.
-- `src/diagrams` enthält zwei Zeichner: beautiful-mermaid (schnell, im Web Worker) für Fluss-, Zustands-, Sequenz-, Klassen- und ER-Diagramme, Mermaid für alles andere. `simple.js` entscheidet zeilenweise und gibt im Zweifel an Mermaid ab. Mermaid 11 ist Absicht: Version 13 nutzt CSS-Farbfunktionen, die Tizen 6.5 nicht kennt.
-- `design/icon.svg` ist die Vorlage für `src/app/icon.png`.
-- `src/service` ist der Node.js-Dienst mit dem Webserver und der Sendeseite. Er ist in ES5 geschrieben, weil ältere TVs eine sehr alte Node-Version haben.
-- Die App findet den Dienst über `127.0.0.1`, Port 8765 bis 8769, und holt neue Dokumente per Long-Poll ab.
-- Für ein Update die Version in `package.json` erhöhen; daran erkennt die App einen noch laufenden alten Dienst.
+- `src/app` is the interface on the TV.
+- `src/diagrams` contains two renderers: beautiful-mermaid (fast, in a web worker) for flowcharts and state, sequence, class and ER diagrams, and Mermaid for everything else. `simple.js` decides line by line and hands over to Mermaid when in doubt. Mermaid 11 is deliberate: version 13 uses CSS colour functions that Tizen 6.5 does not know.
+- `design/icon.svg` is the source of `src/app/icon.png`.
+- `src/service` is the Node.js service with the web server and the upload page. It is written in ES5 because older TVs have a very old Node version.
+- The app finds the service at `127.0.0.1`, ports 8765 to 8769, and long-polls for new documents.
+- For an update, increase the version in `package.json`; this is how the app recognises an old service that is still running.
 
-Grundlagen: [Web Service](https://docs.stg.tizen.org/application/web/guides/applications/service-app/), [USB-Speicher](https://developer.samsung.com/smarttv/develop/guides/data-handling/handling-usb-storages.html), [Browser-Versionen der TVs](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
+Background: [Web service](https://docs.stg.tizen.org/application/web/guides/applications/service-app/), [USB storage](https://developer.samsung.com/smarttv/develop/guides/data-handling/handling-usb-storages.html), [TV browser versions](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)

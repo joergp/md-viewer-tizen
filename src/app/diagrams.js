@@ -1,11 +1,11 @@
-/* Diagramme. Häufige Typen zeichnet beautiful-mermaid schnell in einem Web Worker, den Rest das große Mermaid,
-   das erst bei Bedarf geladen wird. */
+/* Diagrams. Common types are drawn quickly by beautiful-mermaid in a web worker, the rest by the much larger
+   Mermaid, which is only loaded when needed. */
 import DOMPurify from 'dompurify';
 import { t } from './i18n.js';
 
 let counter = 0;
 
-// Das dunkle Schema von Mermaid zeichnet Flächen fast schwarz, deshalb eigene Farben.
+// Mermaid's dark theme draws areas almost black, hence our own colours.
 const FILLS = ['#2f6f66', '#5b4a86', '#8a5a2b', '#2f5f8a', '#86405f', '#4f6f2f', '#6f3f3f', '#3f6f7f', '#6a6430', '#4a5560', '#7a4a7a', '#37705a'];
 const DARK = {
   darkMode: true, background: '#15191c', mainBkg: '#24403c',
@@ -43,16 +43,16 @@ function loadScript(src) {
   return scripts[src];
 }
 
-/* ---------- Schneller Weg ---------- */
+/* ---------- Fast path ---------- */
 
 let drawer = null;
 
-/* Kann vorab aufgerufen werden, damit beim ersten Diagramm schon alles warm ist. */
+/* Can be called ahead of time so everything is warm for the first diagram. */
 export function prepareDiagrams() {
   if (!drawer) {
     drawer = loadScript('diagrams.js').then(() => {
       if (!window.diagramSource) return () => Promise.resolve(null);
-      // Ohne document hält sich die Layout-Bibliothek ELK für ihren eigenen Worker.
+      // Without a document, the ELK layout library mistakes itself for its own worker.
       const code = 'self.isDiagramWorker=true;self.document=self.document||{};' + window.diagramSource;
       try { return viaWorker(code); } catch (e) { return onPage(); }
     });
@@ -61,7 +61,7 @@ export function prepareDiagrams() {
 }
 
 function onPage() {
-  try { new Function(window.diagramSource)(); } catch (e) { /* zu alter Browser */ }
+  try { new Function(window.diagramSource)(); } catch (e) { /* browser too old */ }
   return (source) => Promise.resolve(window.fastDiagram ? window.fastDiagram(source) : null);
 }
 
@@ -86,7 +86,7 @@ function viaWorker(code) {
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16));
 
-/* beautiful-mermaid mischt Farben mit color-mix(), das TV-Browser bis 2024 nicht kennen. Deshalb hier ausrechnen. */
+/* beautiful-mermaid mixes colours with color-mix(), unknown to TV browsers before 2024, so compute them here. */
 function paint(svg, theme) {
   const vars = Object.assign({}, PALETTES[theme]);
   const value = (text) => {
@@ -103,20 +103,20 @@ function paint(svg, theme) {
     return text;
   };
   svg = svg.replace(/@import[^;]*;/g, '');
-  // Mehrfach, weil abgeleitete Farben aufeinander aufbauen.
+  // In order, because derived colours build on each other.
   const defs = /--(_[\w-]+):\s*([^;]+);/g;
   let m;
   while ((m = defs.exec(svg))) vars[m[1]] = value(m[2].trim());
-  vars['_text-faint'] = vars.muted; // aus der Entfernung sonst kaum zu lesen
+  vars['_text-faint'] = vars.muted; // hardly readable from a distance otherwise
   svg = value(svg.replace(/<style>[\s\S]*?<\/style>/g, ''));
   if (/var\(|color-mix\(/.test(svg)) return null;
-  // ids eindeutig machen, sonst teilen sich mehrere Diagramme ihre Pfeilspitzen.
+  // Make ids unique, otherwise several diagrams share their arrowheads.
   const prefix = 'd' + counter++ + '-';
   svg = svg.replace(/ id="([^"]+)"/g, ' id="' + prefix + '$1"').replace(/url\(#([^)]+)\)/g, 'url(#' + prefix + '$1)');
   return DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style', 'a', 'image'] });
 }
 
-/* ---------- Mermaid für alle übrigen Typen ---------- */
+/* ---------- Mermaid for all other types ---------- */
 
 async function drawWithMermaid(source, theme) {
   await loadScript('mermaid.js');
@@ -125,7 +125,7 @@ async function drawWithMermaid(source, theme) {
   lib.initialize({
     startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
     theme: 'base', themeVariables: theme === 'light' ? LIGHT : DARK,
-    // Mermaid setzt den Text runder Mindmap-Knoten sonst neben die Mitte.
+    // Otherwise Mermaid places the text of round mindmap nodes off centre.
     themeCSS: '.mindmap-node circle ~ .label text { text-anchor: middle; }',
     htmlLabels: false, flowchart: { htmlLabels: false }, gantt: { useWidth: 900, fontSize: 15, sectionFontSize: 15 },
   });
@@ -134,10 +134,10 @@ async function drawWithMermaid(source, theme) {
   } catch (e) { throw new Error(t('doc.diagramBad', String(e.message || e).split('\n')[0])); }
 }
 
-/* ---------- Zeichnen ---------- */
+/* ---------- Drawing ---------- */
 
-const raw = new Map(); // Quelltext -> SVG ohne Farben, null = braucht Mermaid
-const finished = new Map(); // Farbschema + Quelltext -> fertiges Mermaid-SVG
+const raw = new Map(); // source -> SVG without colours, null = needs Mermaid
+const finished = new Map(); // theme + source -> finished Mermaid SVG
 function remember(map, key, svg) {
   if (map.size >= 60) map.delete(map.keys().next().value);
   map.set(key, svg);
@@ -162,7 +162,7 @@ function note(box, text) {
   p.textContent = text;
 }
 
-/* Zeichnet alle Mermaid-Blöcke in `root` (beim Farbwechsel erneut). Klappt es nicht, bleibt der Quelltext stehen. */
+/* Draws all Mermaid blocks in `root` (again when the theme changes). If that fails, the source stays visible. */
 export async function drawDiagrams(root, theme) {
   Array.from(root.querySelectorAll('pre > code.language-mermaid')).forEach((code) => {
     const box = document.createElement('div');
@@ -180,11 +180,11 @@ export async function drawDiagrams(root, theme) {
     let problem = '';
     try { result = await draw(box.source, theme); } catch (e) { problem = e.message; }
     if (!root.contains(box)) return false;
-    if (box.wanted !== theme) continue; // inzwischen wurde das Farbschema gewechselt
+    if (box.wanted !== theme) continue; // the theme was changed in the meantime
     if (result) {
       box.innerHTML = result.svg;
       const el = box.querySelector('svg');
-      // Diagramme kommen in Schreibtischgröße; auf dem TV größer zeigen, aber nicht grenzenlos.
+      // Diagrams come in desktop size; show them larger on the TV, but within limits.
       el.style.maxWidth = Math.round(el.viewBox.baseVal.width * result.scale) + 'px';
     } else note(box, problem);
   }

@@ -1,11 +1,11 @@
-/* Hervorheben-Modus: zerlegt ein Dokument in einzeln ansteuerbare Objekte. */
+/* Highlight mode: splits a document into objects that can be stepped through. */
 const BLOCKS = /^(P|H[1-6]|PRE|DL|SUMMARY|IMG|SVG)$/i;
 const LISTS = /^(UL|OL)$/;
 
 function listItem(li, out) {
   const nested = Array.from(li.children).filter((c) => LISTS.test(c.tagName));
   if (!nested.length) { out.push(li); return; }
-  // Ein Punkt mit Unterpunkten: nur sein eigener Text ist das Objekt, die Unterpunkte folgen einzeln.
+  // An item with sub-items: only its own text is the object, the sub-items follow one by one.
   let own = li.firstElementChild;
   if (!own || !own.classList.contains('own')) {
     own = document.createElement('div');

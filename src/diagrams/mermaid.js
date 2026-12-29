@@ -1,4 +1,4 @@
-// Eigene Datei, weil Mermaid groß ist und nur für Dokumente mit Diagrammen geladen wird.
+// Separate file, because Mermaid is large and only loaded for diagrams the fast renderer cannot draw.
 import 'core-js/actual/global-this';
 import 'core-js/actual/queue-microtask';
 import 'core-js/actual/structured-clone';

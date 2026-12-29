@@ -7,7 +7,7 @@ import { objectsIn } from './guide.js';
 import * as usb from './usb.js';
 import { t, setLanguage, languageChoices, languageLabel, currentLanguage, helpText, explain } from './i18n.js';
 
-// Einmal am Anfang holen: Dokumente können später Elemente mit gleicher id enthalten.
+// Look these up once at the start: documents may later contain elements with the same id.
 const ui = {};
 Array.from(document.querySelectorAll('[id]')).forEach((el) => { ui[el.id] = el; });
 
@@ -22,7 +22,7 @@ let headings = [];
 let focused = null;
 let usbPath = [];
 
-/* ---------- Kleine Helfer ---------- */
+/* ---------- Small helpers ---------- */
 
 const failure = (e) => (typeof e.code === 'string' ? explain(e) : t('error.failed', explain(e)));
 
@@ -63,7 +63,7 @@ function fill(list, nodes, emptyText) {
   }
 }
 
-/* ---------- Fokus für die Fernbedienung ---------- */
+/* ---------- Focus for the remote control ---------- */
 
 const scope = () => (ui.menu.hidden ? ui[screen] : ui.menu);
 
@@ -105,7 +105,7 @@ function move(key) {
   return undefined;
 }
 
-/* ---------- Ansichten ---------- */
+/* ---------- Screens ---------- */
 
 function show(name) {
   ['home', 'usb', 'url', 'reader'].forEach((s) => { ui[s].hidden = s !== name; });
@@ -136,7 +136,7 @@ async function goHome() {
   if (first && screen === 'home') focus(first);
 }
 
-/* ---------- Lesen ---------- */
+/* ---------- Reading ---------- */
 
 let target = 0;
 let frame = 0;
@@ -168,7 +168,7 @@ function scrollTo(y, instant) {
 const scrollBy = (dy) => scrollTo((frame ? target : ui.scroll.scrollTop) + dy);
 const jump = (el, instant) => scrollTo(el.getBoundingClientRect().top + ui.scroll.scrollTop - 48, instant);
 
-/* ---------- Hervorheben-Modus ---------- */
+/* ---------- Highlight mode ---------- */
 
 let objects = [];
 let current = 0;
@@ -186,11 +186,11 @@ function select(index, instant) {
   const el = objects[current];
   const box = el.getBoundingClientRect();
   const view = ui.scroll.clientHeight;
-  // Mittig zeigen; was höher als der Bildschirm ist, beginnt oben.
+  // Show it centred; anything taller than the screen starts at the top.
   scrollTo(box.top + ui.scroll.scrollTop - Math.max(48, (view - box.height) / 2), instant);
 }
 
-/* Blättern mit Links/Rechts lässt die Markierung stehen. Drückt danach niemand Hoch oder Runter, geht es zu ihr zurück. */
+/* Paging with left/right leaves the highlight in place. If nobody presses up or down afterwards, the view returns to it. */
 const BROWSE_MS = 10000;
 let browsing = 0;
 
@@ -204,19 +204,19 @@ function browse(dy) {
   if (!objects.length) return;
   clearTimeout(browsing);
   browsing = setTimeout(function back() {
-    if (!ui.menu.hidden) browsing = setTimeout(back, BROWSE_MS); // im Menü nicht dazwischenfunken
+    if (!ui.menu.hidden) browsing = setTimeout(back, BROWSE_MS); // do not interfere while the menu is open
     else select(current);
   }, BROWSE_MS);
 }
 
-/* Lage nach dem laufenden Scrollen */
+/* Position once the current scrolling has finished */
 function placeOf(el) {
   const box = el.getBoundingClientRect();
   const ahead = target - ui.scroll.scrollTop;
   return { top: box.top - ahead, bottom: box.bottom - ahead };
 }
 
-/* Übernimmt die Markierung auf die gezeigte Seite, ohne sie zu verschieben. */
+/* Moves the highlight onto the page being shown, without scrolling it. */
 function takeShownPage() {
   stopBrowsing();
   const view = ui.scroll.clientHeight;
@@ -226,7 +226,7 @@ function takeShownPage() {
   mark(i < 0 ? objects.length - 1 : i);
 }
 
-/* Bei Objekten, die höher als der Bildschirm sind, erst darin weiterscrollen. */
+/* For objects taller than the screen, scroll within them first. */
 function stepObject(by) {
   if (browsing) return takeShownPage();
   const view = ui.scroll.clientHeight;
@@ -243,12 +243,12 @@ function firstVisible() {
   return i < 0 ? 0 : i;
 }
 
-/* Beim Kochen drückt lange niemand eine Taste: in diesem Modus den Bildschirmschoner aussetzen. */
+/* Nobody presses a key for a long time while cooking: suspend the screen saver in this mode. */
 function screenSaver(allowed) {
   try {
     const state = webapis.appcommon.AppCommonScreenSaverState;
     webapis.appcommon.setScreenSaver(allowed ? state.SCREEN_SAVER_ON : state.SCREEN_SAVER_OFF);
-  } catch (e) { /* Browser oder nicht unterstützt */ }
+  } catch (e) { /* browser or not supported */ }
 }
 
 function applyGuide(index) {
@@ -287,7 +287,7 @@ function openDoc(d) {
   const restore = () => scrollTo((d.position || 0) * maxScroll(), true);
   restore();
   if (settings.guide) applyGuide(d.current || 0);
-  // Diagramme ändern die Höhe; die Lesestelle nur nachziehen, wenn noch niemand gescrollt hat.
+  // Diagrams change the height; only restore the reading position if nobody has scrolled yet.
   const before = target;
   drawDiagrams(ui.content, settings.theme).then((drawn) => { 
     if (!drawn || doc !== d) return;
@@ -297,7 +297,7 @@ function openDoc(d) {
   });
 }
 
-/* Gleiche Quelle ersetzt das vorhandene Dokument, damit man Änderungen erneut senden kann. */
+/* The same source replaces the existing document, so changes can be sent again. */
 async function addDoc({ source, name, url, text }) {
   const known = (await allDocs()).find((d) => d.source === source && (url ? d.url === url : name && d.name === name));
   const d = {
@@ -328,9 +328,9 @@ async function addFromUrl(url) {
     throw e;
   }
 }
-const openWeb = (url) => addFromUrl(url).catch(() => {}); // der Hinweis steht schon auf dem Bildschirm
+const openWeb = (url) => addFromUrl(url).catch(() => {}); // the message is already on screen
 
-/* ---------- Menü ---------- */
+/* ---------- Menu ---------- */
 
 function applySettings() {
   document.body.setAttribute('data-theme', settings.theme);
@@ -461,7 +461,7 @@ function openUsb() {
   return drawUsb();
 }
 
-/* ---------- Tasten ---------- */
+/* ---------- Keys ---------- */
 
 function back() {
   if (!ui.menu.hidden) return closeMenu();
@@ -504,14 +504,14 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Links im Dokument: Sprungmarken funktionieren (Maus oder Pointer), alles andere würde die App verlassen.
+// Links in the document: anchors work (mouse or pointer), anything else would leave the app.
 ui.content.addEventListener('click', (e) => {
   let a = e.target;
   while (a && a !== ui.content && a.tagName !== 'A') a = a.parentNode;
   if (!a || a.tagName !== 'A') return;
   e.preventDefault();
   let id = (a.getAttribute('href') || '').replace(/^#/, '');
-  try { id = decodeURIComponent(id); } catch (err) { /* so lassen */ }
+  try { id = decodeURIComponent(id); } catch (err) { /* leave as is */ }
   const goal = Array.from(ui.content.querySelectorAll('[id],[data-anchor]'))
     .find((el) => el.id === id || el.getAttribute('data-anchor') === id);
   if (goal) jump(goal);
@@ -563,11 +563,11 @@ applySettings();
 applyLanguage();
 show('home');
 
-// Wird von index.html aufgerufen, sobald die Oberfläche steht. Jeder TV-Aufruf einzeln, damit ein Hänger zuzuordnen ist.
+// Called by index.html once the interface is painted. TV calls run one at a time so a hang can be traced.
 window.startReceiver = () => {
   bootStep('tvinputdevice');
   setTimeout(() => {
-    try { tizen.tvinputdevice.registerKeyBatch(['ChannelUp', 'ChannelDown']); } catch (e) { /* Browser */ }
+    try { tizen.tvinputdevice.registerKeyBatch(['ChannelUp', 'ChannelDown']); } catch (e) { /* browser */ }
     bootStep('service');
     setTimeout(runReceiver, 1000);
   }, 100);

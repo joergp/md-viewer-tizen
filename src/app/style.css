@@ -1,4 +1,4 @@
-/* Flex-gap, inset und Grid-Feinheiten fehlen auf älteren TV-Browsern, daher Abstände über margin. */
+/* Older TV browsers lack flex gap, inset and finer grid features, so spacing uses margins. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
@@ -44,7 +44,7 @@ button, .item {
 .address { margin: 0 0 16px; color: var(--soft); }
 .address strong { color: var(--ink); font-size: 40px; }
 
-/* USB, Webadresse */
+/* USB, web address */
 #usbList { height: 830px; }
 #urlInput {
   display: block; width: 100%; font: inherit; color: var(--ink); background: var(--panel);
@@ -53,7 +53,7 @@ button, .item {
 #urlInput.focus { background: var(--panel) !important; color: var(--ink) !important; border-color: var(--accent); }
 #urlGo { width: 320px; text-align: center; }
 
-/* Leseansicht */
+/* Reading view */
 #reader { padding: 0; }
 #scroll { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; overflow: hidden; }
 #progress { position: absolute; right: 0; top: 0; width: 8px; height: 1080px; }
@@ -94,14 +94,14 @@ body[data-size="4"] #content { font-size: 52px; }
 .hljs-comment, .hljs-quote, .hljs-deletion { color: var(--com); }
 .hljs-title, .hljs-built_in, .hljs-type, .hljs-section { color: var(--fn); }
 
-/* Hervorheben-Modus */
+/* Highlight mode */
 .guided .object { opacity: .45; }
 .guided .object.current { opacity: 1; position: relative; z-index: 0; }
 .guided .object.current::before {
   content: ""; position: absolute; z-index: -1; top: -10px; right: -16px; bottom: -10px; left: -16px;
   background: var(--panel); border: 5px solid var(--accent); border-radius: 12px;
 }
-/* Aufzählungszeichen und Nummern mit einschließen */
+/* Include bullets and numbers */
 .guided li.object.current::before { left: -1.7em; }
 .guided li.task.object.current::before { left: -16px; }
 .guided img.object.current { outline: 5px solid var(--accent); outline-offset: 8px; }
@@ -109,7 +109,7 @@ body[data-size="4"] #content { font-size: 52px; }
 #content.guided tr.object.current { background: var(--accent); color: var(--on-accent); }
 #content.guided tr.object.current * { background: none; color: inherit; }
 
-/* Menü */
+/* Menu */
 #menu { position: absolute; right: 0; top: 0; width: 680px; height: 1080px; padding: 48px; background: var(--bg); border-left: 3px solid var(--line); display: flex; flex-direction: column; }
 #menu .item { padding: 14px 24px; margin-bottom: 10px; font-size: 29px; }
 #menuActions { flex: none; margin-bottom: 24px; }
