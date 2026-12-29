@@ -11,6 +11,8 @@ Eine Tizen-App, die Markdown-Dokumente auf dem Fernseher darstellt. Der TV stell
 
 Das Paket ist unsigniert, die Signatur muss Apps2Samsung beim Installieren erzeugen. Ab Tizen 7 ist dafür ein Samsung-Konto nötig. Vorgesehen ist die App für TVs ab Modelljahr 2018 (Tizen 4.0).
 
+Bleibt die App beim Laden stehen, zeigt [`dist/Starttest.wgt`](dist/Starttest.wgt), ob das Gerät eigene Pakete überhaupt startet. Unten links auf der Startseite steht beim Start der aktuelle Schritt oder die Fehlermeldung.
+
 ## Dokumente auf den TV bringen
 
 | Weg | So geht es |

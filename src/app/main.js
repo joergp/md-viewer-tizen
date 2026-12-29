@@ -286,7 +286,12 @@ async function drawUsb() {
   return undefined;
 }
 
+let usbWatched = false;
 function openUsb() {
+  if (!usbWatched) {
+    usbWatched = true;
+    usb.onChange(() => { if (screen === 'usb') openUsb(); });
+  }
   usbPath = [];
   show('usb');
   return drawUsb();
@@ -369,8 +374,6 @@ ui.openUrl.onclick = () => { show('url'); ui.urlInput.focus(); };
 ui.openHelp.onclick = () => openDoc({ id: 'example', text: example });
 ui.urlGo.onclick = () => { if (ui.urlInput.value.trim()) addFromUrl(ui.urlInput.value); };
 
-try { tizen.tvinputdevice.registerKeyBatch(['ChannelUp', 'ChannelDown']); } catch (e) { /* Browser */ }
-usb.onChange(() => { if (screen === 'usb') openUsb(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && doc && screen === 'reader') { const d = doc; leaveDoc(); doc = d; }
 });
@@ -378,12 +381,26 @@ document.addEventListener('visibilitychange', () => {
 applySettings();
 show('home');
 refreshLibrary();
-receive({
-  onReady: drawReady,
-  onError: (e) => {
-    ui.sendReady.hidden = true;
-    ui.sendStatus.hidden = false;
-    ui.sendStatus.textContent = 'Empfang vom Handy ist gerade nicht möglich (' + (e.message || e.name) + '). USB-Stick und Webadresse gehen trotzdem.';
-  },
-  onItem: (i) => (i.type === 'url' ? addFromUrl(i.url) : addDoc({ source: 'phone', name: i.name, text: i.text })),
-});
+
+// Wird von index.html aufgerufen, sobald die Oberfläche steht. Jeder TV-Aufruf einzeln, damit ein Hänger zuzuordnen ist.
+window.startReceiver = () => {
+  bootStep('Fernbedienung');
+  setTimeout(() => {
+    try { tizen.tvinputdevice.registerKeyBatch(['ChannelUp', 'ChannelDown']); } catch (e) { /* Browser */ }
+    bootStep('Empfangsdienst');
+    setTimeout(runReceiver, 1000);
+  }, 100);
+};
+
+function runReceiver() {
+  receive({
+    onReady: (info) => { drawReady(info); bootDone(); },
+    onError: (e) => {
+      bootDone();
+      ui.sendReady.hidden = true;
+      ui.sendStatus.hidden = false;
+      ui.sendStatus.textContent = 'Empfang vom Handy ist gerade nicht möglich (' + (e.message || e.name) + '). USB-Stick und Webadresse gehen trotzdem.';
+    },
+    onItem: (i) => (i.type === 'url' ? addFromUrl(i.url) : addDoc({ source: 'phone', name: i.name, text: i.text })),
+  });
+}

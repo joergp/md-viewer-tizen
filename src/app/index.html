@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=1920">
 <title>Markdown Viewer</title>
 <link rel="stylesheet" href="style.css">
-<script src="$WEBAPIS/webapis/webapis.js"></script>
 </head>
 <body data-theme="dark" data-size="2">
 
@@ -55,6 +54,41 @@
 </div>
 
 <div id="toast" role="status" hidden></div>
-<script src="main.js"></script>
+<div id="boot">Version __VERSION__, Start: <span id="bootStep">Seite geladen</span></div>
+<script>
+/* Erst zeichnen, dann Skripte und TV-Schnittstellen laden. Version 1.0.0 blieb auf einem
+   Projektor The Freestyle (Modell 2022) beim Ladebild stehen; Ursache noch nicht bestätigt. Hängt ein Schritt, bleibt sein Name unten sichtbar. */
+(function () {
+  var box = document.getElementById('boot');
+  var label = document.getElementById('bootStep');
+  var failed = false;
+  window.bootStep = function (text) { if (!failed) label.textContent = text; };
+  window.bootDone = function () { if (!failed) box.hidden = true; };
+  window.onerror = function (msg, file, line, col) {
+    failed = true;
+    box.hidden = false;
+    label.textContent = 'Fehler: ' + msg + ' (' + String(file).split('/').pop() + ':' + line + ':' + col + ')';
+  };
+  function load(src, next) {
+    window.bootStep(src.split('/').pop() + ' wird geladen');
+    setTimeout(function () {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = s.onerror = next;
+      document.body.appendChild(s);
+    }, 100);
+  }
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      load('main.js', function () {
+        load('$WEBAPIS/webapis/webapis.js', function () {
+          if (window.startReceiver) window.startReceiver();
+          else window.onerror('main.js wurde nicht ausgeführt', 'main.js', 0, 0);
+        });
+      });
+    }, 300);
+  });
+})();
+</script>
 </body>
 </html>

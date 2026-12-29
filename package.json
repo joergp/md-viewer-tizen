@@ -1,6 +1,6 @@
 {
   "name": "md-viewer-tizen",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Markdown-Viewer für Samsung TVs (Tizen)",
   "scripts": {

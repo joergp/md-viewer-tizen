@@ -36,25 +36,17 @@ async function find() {
   return null;
 }
 
-function launchService() {
-  return new Promise((resolve, reject) => {
-    if (!window.tizen) return reject(new Error('kein Tizen-Gerät'));
-    const id = tizen.application.getCurrentApplication().appInfo.packageId + '.Service';
-    const viaRuntime = (first) => {
-      // Zweiter, von Samsung dokumentierter Weg. Als Text, weil alte Browser import() nicht parsen.
-      try {
-        new Function('id', 'return import("wrt:service").then(function(s){return s.startService(id)})')(id)
-          .then(resolve, () => reject(first));
-      } catch (e) { reject(first); }
-    };
-    try {
-      tizen.application.launchAppControl(
-        new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'),
-        id, resolve, viaRuntime);
-    } catch (e) { viaRuntime(e); }
-    return undefined;
-  });
-}
+const limit = (promise, ms, text) => Promise.race([promise, wait(ms).then(() => { throw new Error(text); })]);
+
+/* Zwei Wege zum Start; je nach Tizen-Version funktioniert nur einer, und ein gemeldeter Erfolg heißt nicht, dass er läuft. */
+const launchers = [
+  ['launchAppControl', (id) => new Promise((resolve, reject) => {
+    tizen.application.launchAppControl(
+      new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'), id, resolve, reject);
+  })],
+  // Als Text, weil alte Browser import() nicht parsen.
+  ['wrt:service', (id) => new Function('id', 'return import("wrt:service").then(function(s){return s.startService(id)})')(id)],
+];
 
 function tvIp(info) {
   try {
@@ -67,14 +59,21 @@ function tvIp(info) {
 async function connect() {
   let info = await find();
   if (info) return info;
-  let problem = null;
-  try { await launchService(); } catch (e) { problem = e; }
-  for (let i = 0; i < 12 && !info; i++) {
-    await wait(700);
-    info = await find();
+  if (!window.tizen) throw new Error('kein Tizen-Gerät');
+  const id = tizen.application.getCurrentApplication().appInfo.packageId + '.Service';
+  const problems = [];
+  for (const [name, launch] of launchers) {
+    try {
+      await limit(launch(id), 5000, 'keine Antwort');
+      for (let i = 0; i < 8; i++) {
+        await wait(700);
+        info = await find();
+        if (info) return info;
+      }
+      problems.push(name + ': gestartet, antwortet aber nicht');
+    } catch (e) { problems.push(name + ': ' + (e.message || e.name)); }
   }
-  if (!info) throw problem || new Error('Dienst antwortet nicht');
-  return info;
+  throw new Error(problems.join('; '));
 }
 
 export async function receive({ onReady, onError, onItem }) {

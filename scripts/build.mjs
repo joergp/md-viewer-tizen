@@ -34,14 +34,30 @@ await build({ ...common, entryPoints: [path.join(root, 'src/service/service.js')
 parse(fs.readFileSync(path.join(out, 'main.js'), 'utf8'), { ecmaVersion: 2017 });
 parse(fs.readFileSync(path.join(out, 'service/service.js'), 'utf8'), { ecmaVersion: 5 });
 for (const f of ['index.html', 'style.css', 'icon.png']) fs.copyFileSync(path.join(root, 'src/app', f), path.join(out, f));
+const page = path.join(out, 'index.html');
+fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('__VERSION__', version));
 const config = fs.readFileSync(path.join(root, 'config.xml'), 'utf8').replace('version="0.0.0"', `version="${version}"`);
 fs.writeFileSync(path.join(out, 'config.xml'), config);
 
+// Unix-Dateirechte mitgeben, damit die Dateien nach dem Entpacken auf dem TV sicher lesbar sind.
+const entry = (data) => [new Uint8Array(data), { os: 3, attrs: 0o100644 << 16 }];
+function pack(name, files) {
+  const wgt = zipSync(files, { level: 9, mtime: new Date(2026, 0, 1) });
+  fs.writeFileSync(path.join(root, 'dist', name), wgt);
+  console.log(`dist/${name} ${version}, ${Math.round(wgt.length / 1024)} KB`);
+}
+
+fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const files = {};
 for (const f of ['config.xml', 'icon.png', 'index.html', 'main.js', 'service/service.js', 'style.css']) {
-  files[f] = new Uint8Array(fs.readFileSync(path.join(out, f)));
+  files[f] = entry(fs.readFileSync(path.join(out, f)));
 }
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-const wgt = zipSync(files, { level: 9, mtime: new Date(2026, 0, 1) });
-fs.writeFileSync(path.join(root, 'dist/MarkdownViewer.wgt'), wgt);
-console.log(`dist/MarkdownViewer.wgt ${version}, ${Math.round(wgt.length / 1024)} KB`);
+pack('MarkdownViewer.wgt', files);
+
+// Kleinstmögliche App zur Fehlersuche: zeigt, ob das Gerät eigene Pakete überhaupt startet.
+const testDir = path.join(root, 'src/starttest');
+pack('Starttest.wgt', {
+  'config.xml': entry(fs.readFileSync(path.join(testDir, 'config.xml'))),
+  'icon.png': files['icon.png'],
+  'index.html': entry(fs.readFileSync(path.join(testDir, 'index.html'))),
+});

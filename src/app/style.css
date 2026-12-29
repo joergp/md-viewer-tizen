@@ -103,3 +103,5 @@ body[data-size="4"] #content { font-size: 52px; }
 #toc .l3 { padding-left: 80px; }
 
 #toast { position: absolute; left: 96px; bottom: 48px; max-width: 1300px; padding: 20px 32px; border-radius: 12px; background: var(--ink); color: var(--bg); }
+
+#boot { position: absolute; left: 96px; bottom: 32px; max-width: 1700px; font-size: 24px; color: var(--soft); }
