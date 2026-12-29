@@ -1,0 +1,43 @@
+# Hilfe
+
+```mermaid
+flowchart LR
+  H[Handy oder PC] -->|WLAN| S(Webseite auf dem TV)
+  W[Webadresse] --> V
+  U[USB-Stick] --> V
+  S --> V{{Markdown Viewer}}
+```
+
+## Dokument auf den TV bringen
+
+1. **Handy oder PC:** Den QR-Code auf der Startseite scannen. Es öffnet sich eine Webseite, die der TV selbst bereitstellt. Dort Text einfügen, eine Datei wählen oder einen Link senden.
+2. **Webadresse:** Den Link zu einer `.md`-Datei eingeben, zum Beispiel aus GitHub.
+3. **USB-Stick:** `.md`-Dateien auf einen Stick kopieren, einstecken und auf der Startseite *USB-Stick* wählen. Bilder daneben werden mit angezeigt.
+
+> Handy und TV müssen im selben Netzwerk sein. Empfangen wird nur, solange die App offen ist.
+
+## Fernbedienung
+
+| Taste | Beim Lesen |
+| --- | --- |
+| Hoch, Runter | Scrollen |
+| Links, Rechts | Seitenweise blättern |
+| Kanal hoch, runter | Seitenweise blättern |
+| OK | Menü mit Inhalt, Schriftgröße und Farben |
+| Zurück | Zur Startseite |
+
+## Hervorheben
+
+Für Kochrezepte und Anleitungen: Ist *Hervorheben* eingeschaltet, springen *Hoch* und *Runter* von Punkt zu Punkt und der aktuelle ist deutlich markiert. *Links* und *Rechts* blättern weiter zum Nachsehen: Nach zehn Sekunden springt die Anzeige zurück, mit *Hoch* oder *Runter* geht es auf der gezeigten Seite weiter. Einschalten geht im Menü beim Lesen, in den *Einstellungen* und auf der Webseite.
+
+## Wer darf senden?
+
+Normalerweise jeder im selben Netzwerk. In den *Einstellungen* lässt sich eine PIN einschalten, die dann auf der Startseite steht.
+
+## Beispiel: farbiger Code
+
+```js
+// Codeblöcke werden je nach Sprache eingefärbt
+const minuten = 12;
+console.log(`Backzeit: ${minuten} Minuten`);
+```

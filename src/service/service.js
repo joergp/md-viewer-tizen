@@ -1,0 +1,357 @@
+/*
+ * Hintergrunddienst auf dem TV: ein kleiner HTTP-Server.
+ *  - /            Webseite für Handy/PC (Text einfügen, Datei senden, Link senden)
+ *  - /api/*       Annahme von Dokumenten, auf Wunsch mit PIN
+ *  - /api/local/* nur für die App selbst (Loopback)
+ *
+ * Bewusst in ES5 geschrieben: ältere TVs bringen eine sehr alte Node-Version mit.
+ */
+'use strict';
+
+var http = require('http');
+var https = require('https');
+var os = require('os');
+var urlLib = require('url');
+var languages = require('../i18n/languages.js');
+var uploadTemplate = require('./upload.html');
+
+var APP = 'md-viewer';
+var VERSION = __VERSION__;
+var PORTS = [8765, 8766, 8767, 8768, 8769];
+var MAX_BYTES = 5 * 1024 * 1024;
+var MAX_QUEUE = 20;
+var POLL_MS = 25000;
+var CONFIRM_MS = 20000;
+var IDLE_MS = 90000;
+var MAX_WRONG_PINS = 5;
+var LOCK_MS = 60000;
+
+var server = null;
+var starting = false;
+var port = 0;
+var pin = '';
+var pinRequired = false;
+var theme = 'dark';
+var guide = false;
+var pending = {};
+var queue = [];
+var nextId = 1;
+var waiting = [];
+var lastLocal = 0;
+var idleTimer = null;
+var wrongPins = {};
+
+/* Die Sendeseite bringt ihre Texte in allen Sprachen mit und richtet sich nach dem Browser. */
+var uploadPage = (function () {
+  var texts = {};
+  Object.keys(languages).forEach(function (lang) {
+    texts[lang] = {};
+    Object.keys(languages[lang]).forEach(function (key) {
+      if (/^(web|error)\./.test(key)) texts[lang][key] = languages[lang][key];
+    });
+  });
+  var json = JSON.stringify(texts).replace(/</g, '\\u003c');
+  return uploadTemplate.replace('__TEXTS__', function () { return json; });
+})();
+
+function send(res, status, body, headers) {
+  var isText = typeof body === 'string';
+  var data = Buffer.from(isText ? body : JSON.stringify(body), 'utf8');
+  var all = {
+    'Content-Type': isText ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8',
+    'Content-Length': data.length,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  };
+  Object.keys(headers || {}).forEach(function (k) { all[k] = headers[k]; });
+  res.writeHead(status, all);
+  res.end(data);
+}
+
+function readBody(req, done) {
+  var chunks = [];
+  var size = 0;
+  var finished = false;
+  function finish(err, text) {
+    if (finished) return;
+    finished = true;
+    done(err, text);
+  }
+  req.on('data', function (chunk) {
+    size += chunk.length;
+    // Zu große Uploads weiter abfließen lassen, damit die Fehlermeldung ankommt.
+    if (size > MAX_BYTES) { chunks = []; return; }
+    chunks.push(chunk);
+  });
+  req.on('end', function () {
+    if (size > MAX_BYTES) return finish(new Error('too large'));
+    finish(null, Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, ''));
+  });
+  req.on('error', finish);
+  req.on('aborted', function () { finish(new Error('aborted')); });
+}
+
+function clientIp(req) {
+  return String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+}
+
+function isLoopbackHost(host) {
+  return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host || '');
+}
+
+/* Nur die App auf dem TV selbst. Webseiten im TV-Browser laufen ebenfalls lokal,
+   deshalb werden fremde Web-Origins und umgebogene Hostnamen abgewiesen. */
+function isLocalApp(req) {
+  var ip = clientIp(req);
+  if (ip !== '127.0.0.1' && ip !== '::1') return false;
+  if (!isLoopbackHost(req.headers.host)) return false;
+  var m = /^https?:\/\/(.*)$/.exec(req.headers.origin || '');
+  return !m || isLoopbackHost(m[1]);
+}
+
+/* Ohne PIN darf trotzdem keine fremde Webseite, die jemand im WLAN gerade offen hat, etwas senden.
+   Browser nennen bei POST ihre Herkunft; die muss unsere eigene Seite sein. Hostnamen statt IP
+   werden abgewiesen, weil sich ein fremder Name auf den TV umbiegen lässt (DNS-Rebinding). */
+function isOwnPage(req) {
+  var host = String(req.headers.host || '');
+  if (!/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host) && !isLoopbackHost(host)) return false;
+  if (req.headers.origin) return req.headers.origin === 'http://' + host;
+  return req.method === 'GET' || !/Mozilla/i.test(req.headers['user-agent'] || '');
+}
+
+/* 0 = richtig, sonst HTTP-Status */
+function checkPin(req) {
+  if (!pinRequired) return 0;
+  var ip = clientIp(req);
+  var entry = wrongPins[ip];
+  var now = Date.now();
+  if (entry && entry.until > now) return 429;
+  var given = String(req.headers['x-pin'] || '');
+  if (given === pin) { delete wrongPins[ip]; return 0; }
+  if (!given) return 401;
+  if (!entry || entry.until) entry = wrongPins[ip] = { count: 0, until: 0 };
+  entry.count++;
+  if (entry.count >= MAX_WRONG_PINS) entry.until = now + LOCK_MS;
+  return 401;
+}
+
+function itemsSince(since) {
+  return queue.filter(function (item) { return item.id > since; });
+}
+
+function flushWaiting() {
+  var list = waiting;
+  waiting = [];
+  list.forEach(function (w) { w.finish(); });
+}
+
+/* Antwortet erst, wenn die App meldet, was sie mit der Sendung gemacht hat. */
+function push(item, res) {
+  item.id = nextId++;
+  queue.push(item);
+  if (queue.length > MAX_QUEUE) queue.shift();
+  var timer = setTimeout(function () { settle(item.id, { ok: true, shown: false }); }, CONFIRM_MS);
+  pending[item.id] = function (result) {
+    clearTimeout(timer);
+    send(res, 200, result);
+  };
+  flushWaiting();
+}
+
+function settle(id, result) {
+  var done = pending[id];
+  delete pending[id];
+  if (done) done(result);
+}
+
+function localIps() {
+  var out = [];
+  try {
+    var all = os.networkInterfaces();
+    Object.keys(all).forEach(function (name) {
+      all[name].forEach(function (a) {
+        if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address);
+      });
+    });
+  } catch (e) { /* auf manchen Modellen gesperrt; die App fragt dann das TV-API */ }
+  return out;
+}
+
+function fetchRemote(target, redirects, done) {
+  var parsed = urlLib.parse(target);
+  if (!/^https?:$/.test(parsed.protocol || '')) return done(problem('address'));
+  var finished = false;
+  function finish(err, text) {
+    if (finished) return;
+    finished = true;
+    done(err, text);
+  }
+  var lib = parsed.protocol === 'https:' ? https : http;
+  var req = lib.get({
+    hostname: parsed.hostname, port: parsed.port, path: parsed.path,
+    headers: { 'User-Agent': APP, Accept: 'text/markdown, text/plain, */*' }
+  }, function (res) {
+    if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+      res.resume();
+      if (redirects <= 0) return finish(problem('failed', 'too many redirects'));
+      finished = true;
+      return fetchRemote(urlLib.resolve(target, res.headers.location), redirects - 1, done);
+    }
+    if (res.statusCode !== 200) { res.resume(); return finish(problem('status', res.statusCode)); }
+    readBody(res, function (err, text) {
+      finish(err && err.message === 'too large' ? problem('tooLarge') : err, text);
+    });
+  });
+  req.setTimeout(15000, function () { finish(problem('timeout')); req.abort(); });
+  req.on('error', function (e) { finish(problem('failed', e.message)); });
+}
+
+function problem(code, detail) {
+  var e = new Error(code);
+  e.detail = detail;
+  return e;
+}
+
+function handleLocal(req, res, path, query) {
+  var headers = { 'Access-Control-Allow-Origin': req.headers.origin || '*' };
+  if (!isLocalApp(req)) return send(res, 403, { error: 'forbidden' });
+  lastLocal = Date.now();
+
+  if (path === '/api/local/info') {
+    return send(res, 200, { app: APP, version: VERSION, port: port, pin: pin, ips: localIps() }, headers);
+  }
+  if (path === '/api/local/poll') {
+    var since = Number(query.since) || 0;
+    // Bis hier hat die App alles verarbeitet; nach einem Neustart nicht noch einmal ausliefern.
+    queue = itemsSince(since);
+    var entry = { finish: function () {
+      clearTimeout(entry.timer);
+      lastLocal = Date.now();
+      send(res, 200, { items: itemsSince(since) }, headers);
+    } };
+    if (itemsSince(since).length) return entry.finish();
+    entry.timer = setTimeout(function () {
+      waiting = waiting.filter(function (w) { return w !== entry; });
+      entry.finish();
+    }, POLL_MS);
+    waiting.push(entry);
+    res.on('close', function () {
+      clearTimeout(entry.timer);
+      waiting = waiting.filter(function (w) { return w !== entry; });
+    });
+    return undefined;
+  }
+  if (path === '/api/local/result') {
+    settle(Number(query.id), query.error
+      ? { ok: false, error: String(query.error), detail: String(query.detail || '') }
+      : { ok: true, shown: true, title: String(query.title || '') });
+    return send(res, 200, { ok: true }, headers);
+  }
+  if (path === '/api/local/config') {
+    pinRequired = query.pin === '1';
+    theme = query.theme === 'light' ? 'light' : 'dark';
+    guide = query.guide === '1';
+    return send(res, 200, { ok: true }, headers);
+  }
+  if (path === '/api/local/fetch') {
+    return fetchRemote(String(query.url || ''), 5, function (err, text) {
+      if (err) return send(res, 502, { error: err.message, detail: err.detail }, headers);
+      send(res, 200, { text: text }, headers);
+    });
+  }
+  if (path === '/api/local/shutdown') {
+    send(res, 200, { ok: true }, headers);
+    return setTimeout(quit, 100);
+  }
+  return send(res, 404, { error: 'not found' }, headers);
+}
+
+function handle(req, res) {
+  var parsed = urlLib.parse(req.url, true);
+  var path = parsed.pathname;
+
+  if (path.indexOf('/api/local/') === 0) return handleLocal(req, res, path, parsed.query);
+  if (!isOwnPage(req)) return send(res, 403, { error: 'origin' });
+  if (req.method === 'GET' && path === '/api/state') {
+    return send(res, 200, { version: VERSION, pinRequired: pinRequired, theme: theme, guide: guide });
+  }
+  if (req.method === 'GET' && path === '/') {
+    return send(res, 200, uploadPage, {
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+    });
+  }
+  if (req.method !== 'POST' || (path !== '/api/doc' && path !== '/api/url' && path !== '/api/setting')) {
+    return send(res, 404, { error: 'failed', detail: path });
+  }
+
+  var denied = checkPin(req);
+  return readBody(req, function (err, text) {
+    if (denied === 429) return send(res, 429, { error: 'locked' });
+    if (denied) return send(res, 401, { error: 'pin' });
+    if (err && err.message === 'too large') return send(res, 413, { error: 'tooLarge' });
+    if (err) return undefined;
+    if (!text.trim()) return send(res, 400, { error: 'empty' });
+    if (path === '/api/setting') {
+      var setting = /^(?:theme=(?:dark|light)|guide=(?:on|off))$/.test(text) && text.split('=');
+      if (!setting) return send(res, 400, { error: 'failed', detail: text.slice(0, 40) });
+      return push({ type: 'setting', name: setting[0], value: setting[1] }, res);
+    }
+    if (path === '/api/url') {
+      var link = text.trim();
+      if (!/^https?:\/\/\S+$/i.test(link)) return send(res, 400, { error: 'address' });
+      return push({ type: 'url', url: link }, res);
+    }
+    var name = String(parsed.query.name || '').slice(0, 120);
+    return push({ type: 'doc', name: name, text: text }, res);
+  });
+}
+
+function listen(index) {
+  var s = http.createServer(function (req, res) {
+    try { handle(req, res); } catch (e) {
+      try { send(res, 500, { error: 'failed', detail: e.message }); } catch (e2) { res.end(); }
+    }
+  });
+  s.on('error', function () {
+    if (server === s) return;
+    if (index + 1 < PORTS.length) listen(index + 1);
+    else starting = false;
+  });
+  s.listen(PORTS[index], '0.0.0.0', function () {
+    server = s;
+    port = PORTS[index];
+    starting = false;
+    lastLocal = Date.now();
+  });
+}
+
+function start() {
+  if (server || starting) return;
+  starting = true;
+  pin = String(1000 + require('crypto').randomBytes(4).readUInt32BE(0) % 9000);
+  pinRequired = false; // die App schaltet sie nach dem Verbinden bei Bedarf ein
+  wrongPins = {};
+  listen(0);
+  // Ist die App zu, soll auch kein Server im Heimnetz weiterlaufen.
+  idleTimer = setInterval(function () {
+    if (server && !waiting.length && Date.now() - lastLocal > IDLE_MS) quit();
+  }, 10000);
+}
+
+function stop() {
+  clearInterval(idleTimer);
+  Object.keys(pending).forEach(function (id) { settle(id, { ok: true, shown: false }); });
+  flushWaiting();
+  if (server) server.close();
+  server = null;
+  starting = false;
+}
+
+function quit() {
+  stop();
+  try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* außerhalb des TVs */ }
+}
+
+module.exports.onStart = start;
+module.exports.onRequest = start;
+module.exports.onStop = stop;
