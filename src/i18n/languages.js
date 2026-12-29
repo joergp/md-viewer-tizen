@@ -1,4 +1,4 @@
-/* Neue Sprache: <kürzel>.json und help.<kürzel>.md anlegen und hier eintragen. ES5, weil auch der Dienst sie nutzt. */
+/* New language: add <code>.json and help.<code>.md and list it here and in src/app/i18n.js. ES5, because the service uses it too. */
 module.exports = {
   de: require('./de.json'),
   en: require('./en.json')

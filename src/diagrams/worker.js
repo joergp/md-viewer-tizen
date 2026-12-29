@@ -1,4 +1,4 @@
-/* Läuft als Web Worker, damit die Fernbedienung beim Zeichnen nicht stockt. */
+/* Runs as a web worker so the remote control stays responsive while drawing. */
 import 'core-js/actual/array/at';
 import 'core-js/actual/array/flat';
 import 'core-js/actual/array/flat-map';
@@ -8,7 +8,7 @@ import 'core-js/actual/string/replace-all';
 import { renderMermaidSVG } from 'beautiful-mermaid';
 import { simplify } from './simple.js';
 
-/* Liefert SVG oder null, wenn dieses Diagramm das große Mermaid braucht. */
+/* Returns SVG, or null if this diagram needs Mermaid. */
 export function draw(source) {
   try {
     const simple = simplify(source);
@@ -19,5 +19,5 @@ export function draw(source) {
 self.fastDiagram = draw;
 if (self.isDiagramWorker) {
   self.addEventListener('message', (e) => self.postMessage({ id: e.data.id, svg: draw(e.data.source) }));
-  draw('graph LR\n  A --> B'); // Aufwärmen: das erste Diagramm ist mit Abstand das langsamste
+  draw('graph LR\n  A --> B'); // warm-up: the first diagram is by far the slowest
 }

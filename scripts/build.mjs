@@ -1,4 +1,4 @@
-// Baut build/app (entpackt) und dist/MarkdownViewer.wgt (unsigniert).
+// Builds build/app (unpacked) and dist/MarkdownViewer.wgt (unsigned).
 import { build } from 'esbuild';
 import { zipSync } from 'fflate';
 import { parse } from 'acorn';
@@ -13,7 +13,7 @@ const common = {
   loader: { '.html': 'text', '.md': 'text' }, define: { __VERSION__: JSON.stringify(version) },
 };
 
-// Alte TV-Browser kennen \p{…} in Regex nicht; schon das Laden des Skripts würde scheitern.
+// Old TV browsers do not know \p{…} in regexes; the script would fail to even load.
 const LETTERS = 'A-Za-z\\u00C0-\\uD7FF';
 const oldRegex = {
   name: 'old-regex',
@@ -28,13 +28,13 @@ const oldRegex = {
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-// Chromium 56 = TV-Modelle ab 2018 (Tizen 4.0)
+// Chromium 56 = TV models from 2018 on (Tizen 4.0)
 await build({ ...common, entryPoints: [path.join(root, 'src/app/main.js')], outfile: path.join(out, 'main.js'), format: 'iife', plugins: [oldRegex], target: 'chrome56' });
-// Schneller Zeichner für die häufigsten Diagramme. Als Zeichenkette, weil sich ein Web Worker aus lokalen Dateien
-// nicht überall starten lässt; die App erzeugt ihn daraus.
+// Fast renderer for the most common diagrams. Stored as a string because a web worker cannot be started
+// from local files everywhere; the app creates the worker from it.
 const worker = await build({ ...common, entryPoints: [path.join(root, 'src/diagrams/worker.js')], write: false, format: 'iife', target: 'chrome69' });
 fs.writeFileSync(path.join(out, 'diagrams.js'), 'window.diagramSource=' + JSON.stringify(worker.outputFiles[0].text) + ';');
-// Mermaid braucht ohnehin einen neueren Browser (ab etwa Modelljahr 2020); ältere zeigen den Quelltext.
+// Mermaid needs a newer browser anyway (from about model year 2020); older ones show the source.
 await build({ ...common, entryPoints: [path.join(root, 'src/diagrams/mermaid.js')], outfile: path.join(out, 'mermaid.js'), format: 'iife', target: 'chrome69' });
 await build({ ...common, entryPoints: [path.join(root, 'src/service/service.js')], outfile: path.join(out, 'service/service.js'), platform: 'node', format: 'cjs', target: 'node4' });
 parse(fs.readFileSync(path.join(out, 'main.js'), 'utf8'), { ecmaVersion: 2017 });
@@ -45,7 +45,7 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/__VERSION__/g, ver
 const config = fs.readFileSync(path.join(root, 'config.xml'), 'utf8').replace('version="0.0.0"', `version="${version}"`);
 fs.writeFileSync(path.join(out, 'config.xml'), config);
 
-// Unix-Dateirechte mitgeben, damit die Dateien nach dem Entpacken auf dem TV sicher lesbar sind.
+// Set Unix permissions so the files are readable after being unpacked on the TV.
 const entry = (data) => [new Uint8Array(data), { os: 3, attrs: 0o100644 << 16 }];
 function pack(name, files) {
   const wgt = zipSync(files, { level: 9, mtime: new Date(2026, 0, 1) });
@@ -59,11 +59,3 @@ for (const f of ['config.xml', 'diagrams.js', 'icon.png', 'index.html', 'main.js
   files[f] = entry(fs.readFileSync(path.join(out, f)));
 }
 pack('MarkdownViewer.wgt', files);
-
-// Kleinstmögliche App zur Fehlersuche: zeigt, ob das Gerät eigene Pakete überhaupt startet.
-const testDir = path.join(root, 'src/starttest');
-pack('Starttest.wgt', {
-  'config.xml': entry(fs.readFileSync(path.join(testDir, 'config.xml'))),
-  'icon.png': files['icon.png'],
-  'index.html': entry(fs.readFileSync(path.join(testDir, 'index.html'))),
-});

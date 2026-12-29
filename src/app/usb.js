@@ -1,4 +1,4 @@
-/* USB-Speicher über das Tizen-Dateisystem. */
+/* USB storage through the Tizen file system. */
 import { fail } from './i18n.js';
 
 const MARKDOWN = /\.(md|markdown|mdown|mkd|txt)$/i;
@@ -32,5 +32,5 @@ export async function read(file) {
 }
 
 export function onChange(callback) {
-  try { tizen.filesystem.addStorageStateChangeListener(callback, () => {}); } catch (e) { /* nur auf dem TV */ }
+  try { tizen.filesystem.addStorageStateChangeListener(callback, () => {}); } catch (e) { /* only on the TV */ }
 }

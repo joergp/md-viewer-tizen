@@ -16,7 +16,7 @@
     <tizen:service id="MdViewer01.Service">
         <tizen:content src="service/service.js"/>
         <tizen:name>MarkdownViewerService</tizen:name>
-        <tizen:description>Empfängt Markdown-Dokumente aus dem Heimnetz</tizen:description>
+        <tizen:description>Receives Markdown documents from the home network</tizen:description>
     </tizen:service>
     <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
 </widget>

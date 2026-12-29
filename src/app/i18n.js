@@ -16,7 +16,7 @@ export function t(key, value) {
   return text.replace('{0}', () => (value === undefined ? '' : value));
 }
 
-/* 'auto' oder ein Kürzel; beschriftet auch die festen Texte der Seite neu. */
+/* 'auto' or a language code; also relabels the fixed texts of the page. */
 export function setLanguage(choice) {
   lang = languages[choice] ? choice : detect();
   document.documentElement.lang = lang;
@@ -28,7 +28,7 @@ export const languageLabel = (choice) => (languages[choice] ? languages[choice].
 export const currentLanguage = () => lang;
 export const helpText = () => help[lang] || help.en;
 
-/* Fehler mit Kürzel, damit TV und Webformular ihn jeweils in ihrer Sprache zeigen. */
+/* Error with a code so that TV and web form can each show it in their own language. */
 export function fail(code, detail) {
   const e = new Error(code);
   e.code = code;

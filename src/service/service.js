@@ -1,10 +1,10 @@
 /*
- * Hintergrunddienst auf dem TV: ein kleiner HTTP-Server.
- *  - /            Webseite für Handy/PC (Text einfügen, Datei senden, Link senden)
- *  - /api/*       Annahme von Dokumenten, auf Wunsch mit PIN
- *  - /api/local/* nur für die App selbst (Loopback)
+ * Background service on the TV: a small HTTP server.
+ *  - /            web page for phone/PC (paste text, send a file, send a link)
+ *  - /api/*       accepts documents, optionally with a PIN
+ *  - /api/local/* only for the app itself (loopback)
  *
- * Bewusst in ES5 geschrieben: ältere TVs bringen eine sehr alte Node-Version mit.
+ * Deliberately written in ES5: older TVs ship a very old Node version.
  */
 'use strict';
 
@@ -41,7 +41,7 @@ var lastLocal = 0;
 var idleTimer = null;
 var wrongPins = {};
 
-/* Die Sendeseite bringt ihre Texte in allen Sprachen mit und richtet sich nach dem Browser. */
+/* The upload page carries its texts in all languages and follows the browser's language. */
 var uploadPage = (function () {
   var texts = {};
   Object.keys(languages).forEach(function (lang) {
@@ -79,7 +79,7 @@ function readBody(req, done) {
   }
   req.on('data', function (chunk) {
     size += chunk.length;
-    // Zu große Uploads weiter abfließen lassen, damit die Fehlermeldung ankommt.
+    // Keep draining uploads that are too large so the error message gets through.
     if (size > MAX_BYTES) { chunks = []; return; }
     chunks.push(chunk);
   });
@@ -99,8 +99,8 @@ function isLoopbackHost(host) {
   return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host || '');
 }
 
-/* Nur die App auf dem TV selbst. Webseiten im TV-Browser laufen ebenfalls lokal,
-   deshalb werden fremde Web-Origins und umgebogene Hostnamen abgewiesen. */
+/* Only the app on the TV itself. Web pages in the TV browser also run locally,
+   so foreign web origins and rebound host names are rejected. */
 function isLocalApp(req) {
   var ip = clientIp(req);
   if (ip !== '127.0.0.1' && ip !== '::1') return false;
@@ -109,9 +109,9 @@ function isLocalApp(req) {
   return !m || isLoopbackHost(m[1]);
 }
 
-/* Ohne PIN darf trotzdem keine fremde Webseite, die jemand im WLAN gerade offen hat, etwas senden.
-   Browser nennen bei POST ihre Herkunft; die muss unsere eigene Seite sein. Hostnamen statt IP
-   werden abgewiesen, weil sich ein fremder Name auf den TV umbiegen lässt (DNS-Rebinding). */
+/* Even without a PIN, no foreign web page that someone on the Wi-Fi has open may send anything.
+   Browsers state their origin on POST; it must be our own page. Host names instead of an IP
+   are rejected because a foreign name can be pointed at the TV (DNS rebinding). */
 function isOwnPage(req) {
   var host = String(req.headers.host || '');
   if (!/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host) && !isLoopbackHost(host)) return false;
@@ -119,7 +119,7 @@ function isOwnPage(req) {
   return req.method === 'GET' || !/Mozilla/i.test(req.headers['user-agent'] || '');
 }
 
-/* 0 = richtig, sonst HTTP-Status */
+/* 0 = correct, otherwise an HTTP status */
 function checkPin(req) {
   if (!pinRequired) return 0;
   var ip = clientIp(req);
@@ -145,7 +145,7 @@ function flushWaiting() {
   list.forEach(function (w) { w.finish(); });
 }
 
-/* Antwortet erst, wenn die App meldet, was sie mit der Sendung gemacht hat. */
+/* Responds only once the app reports what it did with the delivery. */
 function push(item, res) {
   item.id = nextId++;
   queue.push(item);
@@ -173,7 +173,7 @@ function localIps() {
         if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address);
       });
     });
-  } catch (e) { /* auf manchen Modellen gesperrt; die App fragt dann das TV-API */ }
+  } catch (e) { /* blocked on some models; the app then asks the TV API */ }
   return out;
 }
 
@@ -222,7 +222,7 @@ function handleLocal(req, res, path, query) {
   }
   if (path === '/api/local/poll') {
     var since = Number(query.since) || 0;
-    // Bis hier hat die App alles verarbeitet; nach einem Neustart nicht noch einmal ausliefern.
+    // The app has processed everything up to here; do not deliver it again after a restart.
     queue = itemsSince(since);
     var entry = { finish: function () {
       clearTimeout(entry.timer);
@@ -329,10 +329,10 @@ function start() {
   if (server || starting) return;
   starting = true;
   pin = String(1000 + require('crypto').randomBytes(4).readUInt32BE(0) % 9000);
-  pinRequired = false; // die App schaltet sie nach dem Verbinden bei Bedarf ein
+  pinRequired = false; // the app enables it after connecting if needed
   wrongPins = {};
   listen(0);
-  // Ist die App zu, soll auch kein Server im Heimnetz weiterlaufen.
+  // Once the app is closed, no server should keep running on the home network.
   idleTimer = setInterval(function () {
     if (server && !waiting.length && Date.now() - lastLocal > IDLE_MS) quit();
   }, 10000);
@@ -349,7 +349,7 @@ function stop() {
 
 function quit() {
   stop();
-  try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* außerhalb des TVs */ }
+  try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* not on a TV */ }
 }
 
 module.exports.onStart = start;

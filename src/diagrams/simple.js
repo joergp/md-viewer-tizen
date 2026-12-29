@@ -1,6 +1,6 @@
-/* beautiful-mermaid zeichnet schnell, überspringt aber Zeilen, die es nicht versteht, und liest zum Beispiel
-   "B-->|ja|C" ohne Leerzeichen falsch. Deshalb wird hier jede Zeile geprüft und vereinheitlicht.
-   Ergebnis null heißt: nicht sicher verstanden, das macht das große Mermaid. */
+/* beautiful-mermaid is fast, but skips lines it does not understand and, for example, misreads
+   "B-->|yes|C" without spaces. So every line is checked and normalised here.
+   A null result means: not reliably understood, leave it to Mermaid. */
 const W = '[\\w\\u00C0-\\u024F]+';
 const TEXT = '(?:"[^"`]*"|[^"`()\\[\\]{}|]+?)';
 const rx = (s, flags) => new RegExp(s, flags);
@@ -31,7 +31,7 @@ function flowLine(line, ids) {
       const m = re.exec(rest);
       if (m) {
         const label = unquote(m[1]);
-        // Runde Klammern sind nur in eckigen Kästen eindeutig: A["Ofen (heiß)"]
+        // Parentheses are only unambiguous inside square boxes: A["Oven (hot)"]
         if (!label || !plain(label) || (open === '[' ? /^[(/\\]|[[\]{}]/ : /[()[\]{}]/).test(label)) return false;
         text += open + label + close;
         rest = rest.slice(m[0].length);
@@ -94,7 +94,7 @@ function flowchart(lines) {
       out.push(flow);
     }
   }
-  // Pfeile zu ganzen Gruppen zeichnet beautiful-mermaid als zusätzlichen Kasten.
+  // beautiful-mermaid draws arrows to whole groups as an extra box.
   return depth || groups.some((g) => ids.indexOf(g) >= 0) ? null : out;
 }
 
@@ -110,7 +110,7 @@ function state(lines) {
     if ((m = step.exec(line))) out.push(m[1] + ' --> ' + m[2] + (m[3] ? ' : ' + m[3] : ''));
     else if ((m = named.exec(line))) {
       if (depth) return null;
-      // Beschriftungen müssen vor der ersten Verwendung stehen, sonst gehen sie verloren.
+      // Labels must come before their first use, otherwise they are lost.
       names.push('state "' + (m[1] || m[4]).replace(/"/g, '') + '" as ' + (m[2] || m[3]));
     } else if (rx('^state\\s+(?:"[^"]+"\\s+as\\s+)?' + W + '\\s*\\{$').test(line)) { depth++; out.push(line); }
     else if (line === '}') { if (--depth < 0) return null; out.push(line); }
@@ -179,7 +179,7 @@ const TYPES = [
 ];
 
 export function simplify(source) {
-  if (/^\s*---|%%\{/.test(source)) return null; // eigene Einstellungen kennt nur Mermaid
+  if (/^\s*---|%%\{/.test(source)) return null; // only Mermaid supports custom settings
   const lines = source.split('\n').map((l) => l.trim().replace(/;$/, '').trim()).filter((l) => l && l.slice(0, 2) !== '%%');
   if (lines.length < 2 || !lines.every((l) => plain(l.replace(/^<<\w+>>$/, '').replace(/^\S+\s*("[^"]*")?\s*<(\|?(--|\.\.)).*/, '').replace(/<--|<-\.|<==/g, '')))) return null;
   const type = TYPES.filter(([re]) => re.test(lines[0]))[0];
