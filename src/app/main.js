@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator';
 import { render, titleOf } from './markdown.js';
 import { allDocs, saveDoc, removeDoc, loadSettings, saveSettings } from './store.js';
 import { receive, loadUrl, configure } from './receiver.js';
-import { drawDiagrams } from './diagrams.js';
+import { drawDiagrams, prepareDiagrams } from './diagrams.js';
 import { objectsIn } from './guide.js';
 import * as usb from './usb.js';
 import { t, setLanguage, languageChoices, languageLabel, currentLanguage, helpText, explain } from './i18n.js';
@@ -173,26 +173,67 @@ const jump = (el, instant) => scrollTo(el.getBoundingClientRect().top + ui.scrol
 let objects = [];
 let current = 0;
 
-function select(index, instant) {
-  if (!objects.length) return;
+function mark(index) {
   if (objects[current]) objects[current].classList.remove('current');
   current = Math.max(0, Math.min(objects.length - 1, index));
+  objects[current].classList.add('current');
+}
+
+function select(index, instant) {
+  if (!objects.length) return;
+  stopBrowsing();
+  mark(index);
   const el = objects[current];
-  el.classList.add('current');
   const box = el.getBoundingClientRect();
   const view = ui.scroll.clientHeight;
   // Mittig zeigen; was höher als der Bildschirm ist, beginnt oben.
   scrollTo(box.top + ui.scroll.scrollTop - Math.max(48, (view - box.height) / 2), instant);
 }
 
+/* Blättern mit Links/Rechts lässt die Markierung stehen. Drückt danach niemand Hoch oder Runter, geht es zu ihr zurück. */
+const BROWSE_MS = 10000;
+let browsing = 0;
+
+function stopBrowsing() {
+  clearTimeout(browsing);
+  browsing = 0;
+}
+
+function browse(dy) {
+  scrollBy(dy);
+  if (!objects.length) return;
+  clearTimeout(browsing);
+  browsing = setTimeout(function back() {
+    if (!ui.menu.hidden) browsing = setTimeout(back, BROWSE_MS); // im Menü nicht dazwischenfunken
+    else select(current);
+  }, BROWSE_MS);
+}
+
+/* Lage nach dem laufenden Scrollen */
+function placeOf(el) {
+  const box = el.getBoundingClientRect();
+  const ahead = target - ui.scroll.scrollTop;
+  return { top: box.top - ahead, bottom: box.bottom - ahead };
+}
+
+/* Übernimmt die Markierung auf die gezeigte Seite, ohne sie zu verschieben. */
+function takeShownPage() {
+  stopBrowsing();
+  const view = ui.scroll.clientHeight;
+  const places = objects.map(placeOf);
+  let i = places.findIndex((p) => p.top >= 0 && p.bottom <= view);
+  if (i < 0) i = places.findIndex((p) => p.bottom > 60);
+  mark(i < 0 ? objects.length - 1 : i);
+}
+
 /* Bei Objekten, die höher als der Bildschirm sind, erst darin weiterscrollen. */
 function stepObject(by) {
+  if (browsing) return takeShownPage();
   const view = ui.scroll.clientHeight;
-  const box = objects[current].getBoundingClientRect();
-  const ahead = target - ui.scroll.scrollTop;
-  if (box.height > view - 96) {
-    if (by > 0 && box.bottom - ahead > view) return scrollBy(view * 0.7);
-    if (by < 0 && box.top - ahead < 0) return scrollBy(-view * 0.7);
+  const box = placeOf(objects[current]);
+  if (box.bottom - box.top > view - 96) {
+    if (by > 0 && box.bottom > view) return scrollBy(view * 0.7);
+    if (by < 0 && box.top < 0) return scrollBy(-view * 0.7);
   }
   return select(current + by);
 }
@@ -217,6 +258,7 @@ function applyGuide(index) {
   objects.forEach((el) => el.classList.add('object'));
   ui.content.classList.toggle('guided', objects.length > 0);
   screenSaver(!on);
+  if (!on) stopBrowsing();
   if (objects.length) select(index === undefined ? firstVisible() : index, true);
 }
 
@@ -249,7 +291,8 @@ function openDoc(d) {
   const before = target;
   drawDiagrams(ui.content, settings.theme).then((drawn) => { 
     if (!drawn || doc !== d) return;
-    if (settings.guide) applyGuide(current);
+    if (settings.guide && browsing) mark(current);
+    else if (settings.guide) applyGuide(current);
     else if (target === before) restore();
   });
 }
@@ -441,14 +484,14 @@ document.addEventListener('keydown', (e) => {
     const page = ui.scroll.clientHeight * 0.85;
     const actions = {
       [KEY.UP]: () => scrollBy(-180), [KEY.DOWN]: () => scrollBy(180),
-      [KEY.LEFT]: () => scrollBy(-page), [KEY.RIGHT]: () => scrollBy(page),
-      [KEY.CH_UP]: () => scrollBy(-page), [KEY.CH_DOWN]: () => scrollBy(page),
-      [KEY.PAGE_UP]: () => scrollBy(-page), [KEY.PAGE_DOWN]: () => scrollBy(page),
+      [KEY.LEFT]: () => browse(-page), [KEY.RIGHT]: () => browse(page),
+      [KEY.CH_UP]: () => browse(-page), [KEY.CH_DOWN]: () => browse(page),
+      [KEY.PAGE_UP]: () => browse(-page), [KEY.PAGE_DOWN]: () => browse(page),
       [KEY.OK]: openMenu,
     };
     if (objects.length) {
-      actions[KEY.UP] = actions[KEY.LEFT] = () => stepObject(-1);
-      actions[KEY.DOWN] = actions[KEY.RIGHT] = () => stepObject(1);
+      actions[KEY.UP] = () => stepObject(-1);
+      actions[KEY.DOWN] = () => stepObject(1);
     }
     if (actions[key]) { e.preventDefault(); actions[key](); }
     return;
@@ -532,7 +575,7 @@ window.startReceiver = () => {
 
 function runReceiver() {
   receive({
-    onReady: async (info) => { await configure(settings); drawReady(info); bootDone(); },
+    onReady: async (info) => { await configure(settings); drawReady(info); bootDone(); prepareDiagrams(); },
     onError: (e) => {
       bootDone();
       ui.sendReady.hidden = true;

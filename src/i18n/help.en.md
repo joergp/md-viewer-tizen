@@ -28,7 +28,7 @@ flowchart LR
 
 ## Highlighting
 
-For recipes and instructions: when *Highlighting* is on, the arrow keys jump from item to item and the current one is clearly marked. Turn it on in the menu while reading, in *Settings* or on the web page.
+For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump from item to item and the current one is clearly marked. *Left* and *Right* still turn pages so you can look something up: after ten seconds the view jumps back, or press *Up* or *Down* to continue on the page shown. Turn it on in the menu while reading, in *Settings* or on the web page.
 
 ## Who can send?
 

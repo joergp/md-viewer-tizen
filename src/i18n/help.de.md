@@ -28,7 +28,7 @@ flowchart LR
 
 ## Hervorheben
 
-Für Kochrezepte und Anleitungen: Ist *Hervorheben* eingeschaltet, springen die Pfeiltasten von Punkt zu Punkt und der aktuelle ist deutlich markiert. Einschalten geht im Menü beim Lesen, in den *Einstellungen* und auf der Webseite.
+Für Kochrezepte und Anleitungen: Ist *Hervorheben* eingeschaltet, springen *Hoch* und *Runter* von Punkt zu Punkt und der aktuelle ist deutlich markiert. *Links* und *Rechts* blättern weiter zum Nachsehen: Nach zehn Sekunden springt die Anzeige zurück, mit *Hoch* oder *Runter* geht es auf der gezeigten Seite weiter. Einschalten geht im Menü beim Lesen, in den *Einstellungen* und auf der Webseite.
 
 ## Wer darf senden?
 

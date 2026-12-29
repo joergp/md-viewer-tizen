@@ -36,7 +36,7 @@ Hoch und Runter scrollen, Links und Rechts oder die Kanaltasten blättern seiten
 
 ## Hervorheben
 
-Für Kochrezepte und Anleitungen: Die Pfeiltasten springen von Punkt zu Punkt (Überschrift, Absatz, Listenpunkt, Tabellenzeile, Bild, Codeblock, Diagramm), der aktuelle ist markiert, der Rest abgedunkelt. Einschalten geht im Menü beim Lesen, in den Einstellungen und im Webformular.
+Für Kochrezepte und Anleitungen: Hoch und Runter springen von Punkt zu Punkt (Überschrift, Absatz, Listenpunkt, Tabellenzeile, Bild, Codeblock, Diagramm), der aktuelle ist markiert, der Rest abgedunkelt. Links und Rechts blättern wie sonst; nach zehn Sekunden springt die Anzeige zur Markierung zurück, mit Hoch oder Runter wandert die Markierung auf die gezeigte Seite. Einschalten geht im Menü beim Lesen, in den Einstellungen und im Webformular.
 
 ## Sprachen
 
@@ -66,7 +66,7 @@ npm run build  # erzeugt dist/MarkdownViewer.wgt
 ```
 
 - `src/app` ist die Oberfläche auf dem TV.
-- `src/diagrams` bündelt Mermaid. Version 11 ist Absicht: Version 13 nutzt CSS-Farbfunktionen, die Tizen 6.5 nicht kennt.
+- `src/diagrams` enthält zwei Zeichner: beautiful-mermaid (schnell, im Web Worker) für Fluss-, Zustands-, Sequenz-, Klassen- und ER-Diagramme, Mermaid für alles andere. `simple.js` entscheidet zeilenweise und gibt im Zweifel an Mermaid ab. Mermaid 11 ist Absicht: Version 13 nutzt CSS-Farbfunktionen, die Tizen 6.5 nicht kennt.
 - `design/icon.svg` ist die Vorlage für `src/app/icon.png`.
 - `src/service` ist der Node.js-Dienst mit dem Webserver und der Sendeseite. Er ist in ES5 geschrieben, weil ältere TVs eine sehr alte Node-Version haben.
 - Die App findet den Dienst über `127.0.0.1`, Port 8765 bis 8769, und holt neue Dokumente per Long-Poll ab.
