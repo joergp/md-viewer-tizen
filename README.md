@@ -1,2 +1,59 @@
-# md-Viewer
-Markdown viewer for Samsung TV.
+# Markdown Viewer für Samsung TV
+
+Eine Tizen-App, die Markdown-Dokumente auf dem Fernseher darstellt. Der TV stellt dafür selbst eine kleine Webseite im Heimnetz bereit, auf der man Text einfügen, eine Datei hochladen oder einen Link senden kann.
+
+![Startseite auf dem TV](docs/start.png)
+
+## Installieren mit Apps2Samsung
+
+1. Am TV *Apps* öffnen, `12345` eingeben, *Developer Mode* einschalten und die IP des Rechners eintragen. Danach den TV neu starten.
+2. [`dist/MarkdownViewer.wgt`](dist/MarkdownViewer.wgt) herunterladen und in Apps2Samsung als eigene WGT-Datei installieren.
+
+Das Paket ist unsigniert, die Signatur muss Apps2Samsung beim Installieren erzeugen. Ab Tizen 7 ist dafür ein Samsung-Konto nötig. Vorgesehen ist die App für TVs ab Modelljahr 2018 (Tizen 4.0).
+
+## Dokumente auf den TV bringen
+
+| Weg | So geht es |
+| --- | --- |
+| Handy oder PC | QR-Code auf der Startseite scannen, dann Text einfügen, Datei wählen oder Link senden |
+| USB-Stick | `.md`-Dateien auf den Stick kopieren, *USB-Stick* wählen. Bilder neben der Datei werden angezeigt |
+| Webadresse | Adresse einer `.md`-Datei am TV eingeben. Links zu GitHub, GitLab und Gist werden umgewandelt |
+| Kommandozeile | siehe unten |
+
+```sh
+curl -H "X-Pin: 1234" --data-binary @notizen.md "http://<TV-IP>:8765/api/doc?name=notizen.md"
+```
+
+Wird eine Datei mit demselben Namen erneut gesendet, ersetzt sie die alte und der TV bleibt an derselben Stelle. Die letzten 50 Dokumente bleiben auf dem TV gespeichert.
+
+## Fernbedienung beim Lesen
+
+Hoch und Runter scrollen, Links und Rechts oder die Kanaltasten blättern seitenweise. OK öffnet das Menü mit Inhaltsverzeichnis, Schriftgröße und Hell/Dunkel. Zurück führt zur Startseite.
+
+## Sicherheit
+
+- Der Server nimmt nur mit der PIN vom Bildschirm etwas an und sperrt ein Gerät nach fünf Fehlversuchen für eine Minute.
+- Er läuft nur, während die App benutzt wird, und beendet sich spätestens etwa 100 Sekunden danach.
+- Die Übertragung im Heimnetz ist unverschlüsselt (HTTP).
+- HTML in Dokumenten wird bereinigt, Skripte werden nie ausgeführt.
+
+## Grenzen
+
+- Formeln und Mermaid-Diagramme werden als Text angezeigt.
+- Bei eingefügtem oder hochgeladenem Text erscheinen nur Bilder mit vollständiger Webadresse.
+
+## Entwickeln
+
+```sh
+npm install
+npm run dev    # http://localhost:8000, Dienst läuft lokal mit
+npm test
+npm run build  # erzeugt dist/MarkdownViewer.wgt
+```
+
+- `src/app` ist die Oberfläche auf dem TV.
+- `src/service` ist der Node.js-Dienst mit dem Webserver und der Sendeseite. Er ist in ES5 geschrieben, weil ältere TVs eine sehr alte Node-Version haben.
+- Die App findet den Dienst über `127.0.0.1`, Port 8765 bis 8769, und holt neue Dokumente per Long-Poll ab.
+- Für ein Update die Version in `package.json` erhöhen; daran erkennt die App einen noch laufenden alten Dienst.
+
+Grundlagen: [Web Service](https://docs.stg.tizen.org/application/web/guides/applications/service-app/), [USB-Speicher](https://developer.samsung.com/smarttv/develop/guides/data-handling/handling-usb-storages.html), [Browser-Versionen der TVs](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)

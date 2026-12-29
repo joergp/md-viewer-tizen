@@ -1,0 +1,105 @@
+/* Flex-gap, inset und Grid-Feinheiten fehlen auf älteren TV-Browsern, daher Abstände über margin. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  --bg: #15191c; --panel: #20272b; --ink: #ebe8e1; --soft: #a9b2b7; --line: #3a444a;
+  --accent: #78d3c3; --on-accent: #0c1b19; --code: #20272b;
+  --kw: #e6a5c4; --str: #b5d59a; --num: #edc07f; --com: #8b979d; --fn: #8fc4ee;
+  margin: 0; width: 1920px; height: 1080px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font: 32px/1.5 "SamsungOne", "Samsung One", "Noto Sans", system-ui, sans-serif;
+}
+body[data-theme="light"] {
+  --bg: #f4f2ec; --panel: #e6e3da; --ink: #1c2124; --soft: #566067; --line: #c6c2b6;
+  --accent: #0b6b5e; --on-accent: #fff; --code: #e9e6dd;
+  --kw: #9b2463; --str: #3f6212; --num: #8a4b08; --com: #667077; --fn: #1c5a94;
+}
+
+.screen { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; padding: 64px 96px; }
+h1 { font-size: 56px; line-height: 1.15; margin: 0 0 32px; }
+h2 { font-size: 34px; margin: 0 0 16px; }
+.lead { color: var(--soft); margin: 0 0 32px; }
+
+button, .item {
+  display: block; width: 100%; text-align: left; font: inherit; color: inherit;
+  background: var(--panel); border: 0; border-radius: 12px; padding: 18px 28px; margin: 0 0 14px; outline: 0;
+}
+.focus { background: var(--accent) !important; color: var(--on-accent) !important; }
+.item.focus .meta { color: inherit; }
+.list { overflow: hidden; position: relative; }
+.item .name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .meta { display: block; font-size: 24px; color: var(--soft); }
+.empty { color: var(--soft); margin: 8px 0; }
+
+/* Start */
+#send { position: absolute; left: 96px; top: 64px; width: 620px; }
+#library { position: absolute; left: 816px; top: 64px; width: 1008px; height: 952px; display: flex; flex-direction: column; }
+#actions { display: flex; margin-bottom: 40px; }
+#actions button { width: auto; flex: 1 1 auto; text-align: center; margin: 0 20px 0 0; }
+#actions button:last-child { margin-right: 0; }
+#docs { flex: 1 1 0; }
+#qr { width: 420px; height: 420px; padding: 16px; background: #fff; border-radius: 12px; margin-bottom: 32px; }
+#qr svg { display: block; width: 100%; height: 100%; }
+.address { margin: 0 0 16px; color: var(--soft); }
+.address strong { color: var(--ink); font-size: 40px; }
+
+/* USB, Webadresse */
+#usbList { height: 830px; }
+#urlInput {
+  display: block; width: 100%; font: inherit; color: var(--ink); background: var(--panel);
+  border: 4px solid var(--line); border-radius: 12px; padding: 20px 28px; margin-bottom: 24px; outline: 0;
+}
+#urlInput.focus { background: var(--panel) !important; color: var(--ink) !important; border-color: var(--accent); }
+#urlGo { width: 320px; text-align: center; }
+
+/* Leseansicht */
+#reader { padding: 0; }
+#scroll { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; overflow: hidden; }
+#progress { position: absolute; right: 0; top: 0; width: 8px; height: 1080px; }
+#progressBar { width: 8px; height: 0; background: var(--accent); }
+#content { max-width: 1480px; margin: 0 auto; padding: 72px 40px 320px; font-size: 36px; line-height: 1.55; overflow-wrap: break-word; word-wrap: break-word; }
+body[data-size="0"] #content { font-size: 26px; }
+body[data-size="1"] #content { font-size: 31px; }
+body[data-size="3"] #content { font-size: 43px; }
+body[data-size="4"] #content { font-size: 52px; }
+
+#content > :first-child { margin-top: 0; }
+#content h1 { font-size: 1.9em; margin: 1.2em 0 .5em; }
+#content h2 { font-size: 1.5em; line-height: 1.2; margin: 1.5em 0 .5em; }
+#content h3 { font-size: 1.22em; line-height: 1.25; margin: 1.4em 0 .4em; }
+#content h4, #content h5, #content h6 { font-size: 1em; margin: 1.3em 0 .3em; }
+#content p, #content ul, #content ol, #content pre, #content blockquote, #content table { margin: 0 0 .9em; }
+#content ul, #content ol { padding-left: 1.5em; }
+#content li { margin-bottom: .25em; }
+#content li > ul, #content li > ol { margin: .25em 0 0; }
+#content li.task { list-style: none; margin-left: -1.4em; }
+#content li.task .box { display: inline-block; width: 1.4em; color: var(--accent); }
+#content a { color: var(--accent); }
+#content code { font-family: "Roboto Mono", "Noto Sans Mono", Menlo, Consolas, monospace; font-size: .84em; background: var(--code); padding: .1em .35em; border-radius: 6px; }
+#content pre { background: var(--code); border-radius: 12px; padding: .8em 1em; white-space: pre-wrap; line-height: 1.4; }
+#content pre code { background: none; padding: 0; }
+#content blockquote { margin-left: 0; padding: 0 0 0 1em; border-left: 6px solid var(--line); color: var(--soft); }
+#content table { border-collapse: collapse; max-width: 100%; font-size: .88em; }
+#content th, #content td { text-align: left; vertical-align: top; padding: .45em .8em; border-bottom: 2px solid var(--line); }
+#content [align="right"] { text-align: right; }
+#content [align="center"] { text-align: center; }
+#content th { border-bottom-color: var(--soft); }
+#content img { max-width: 100%; max-height: 900px; height: auto; border-radius: 8px; }
+#content .noimg { color: var(--soft); border: 2px dashed var(--line); border-radius: 8px; padding: .1em .5em; }
+#content hr { border: 0; border-top: 3px solid var(--line); margin: 1.6em 0; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-tag, .hljs-name { color: var(--kw); }
+.hljs-string, .hljs-addition, .hljs-regexp { color: var(--str); }
+.hljs-number, .hljs-symbol, .hljs-attr, .hljs-attribute { color: var(--num); }
+.hljs-comment, .hljs-quote, .hljs-deletion { color: var(--com); }
+.hljs-title, .hljs-built_in, .hljs-type, .hljs-section { color: var(--fn); }
+
+/* Menü */
+#menu { position: absolute; right: 0; top: 0; width: 680px; height: 1080px; padding: 48px; background: var(--bg); border-left: 3px solid var(--line); display: flex; flex-direction: column; }
+#menu .item { padding: 14px 24px; margin-bottom: 10px; font-size: 29px; }
+#menuActions { flex: none; margin-bottom: 24px; }
+#toc { flex: 1 1 0; }
+#toc .l2 { padding-left: 52px; }
+#toc .l3 { padding-left: 80px; }
+
+#toast { position: absolute; left: 96px; bottom: 48px; max-width: 1300px; padding: 20px 32px; border-radius: 12px; background: var(--ink); color: var(--bg); }

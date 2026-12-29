@@ -1,0 +1,47 @@
+// Baut build/app (entpackt) und dist/MarkdownViewer.wgt (unsigniert).
+import { build } from 'esbuild';
+import { zipSync } from 'fflate';
+import { parse } from 'acorn';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const out = path.join(root, 'build/app');
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const common = {
+  bundle: true, minify: true, charset: 'utf8', legalComments: 'inline', logLevel: 'error',
+  loader: { '.html': 'text', '.md': 'text' }, define: { __VERSION__: JSON.stringify(version) },
+};
+
+// Alte TV-Browser kennen \p{…} in Regex nicht; schon das Laden des Skripts würde scheitern.
+const LETTERS = 'A-Za-z\\u00C0-\\uD7FF';
+const oldRegex = {
+  name: 'old-regex',
+  setup(b) {
+    b.onLoad({ filter: /highlight\.js[\\/].*languages[\\/](xml|python)\.js$/ }, (args) => ({
+      contents: fs.readFileSync(args.path, 'utf8')
+        .replaceAll('[\\p{XID_Start}_]\\p{XID_Continue}*', `[${LETTERS}_][${LETTERS}0-9_]*`)
+        .replaceAll('\\p{L}', LETTERS),
+    }));
+  },
+};
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out, { recursive: true });
+// Chromium 56 = TV-Modelle ab 2018 (Tizen 4.0)
+await build({ ...common, entryPoints: [path.join(root, 'src/app/main.js')], outfile: path.join(out, 'main.js'), format: 'iife', plugins: [oldRegex], target: 'chrome56' });
+await build({ ...common, entryPoints: [path.join(root, 'src/service/service.js')], outfile: path.join(out, 'service/service.js'), platform: 'node', format: 'cjs', target: 'node4' });
+parse(fs.readFileSync(path.join(out, 'main.js'), 'utf8'), { ecmaVersion: 2017 });
+parse(fs.readFileSync(path.join(out, 'service/service.js'), 'utf8'), { ecmaVersion: 5 });
+for (const f of ['index.html', 'style.css', 'icon.png']) fs.copyFileSync(path.join(root, 'src/app', f), path.join(out, f));
+const config = fs.readFileSync(path.join(root, 'config.xml'), 'utf8').replace('version="0.0.0"', `version="${version}"`);
+fs.writeFileSync(path.join(out, 'config.xml'), config);
+
+const files = {};
+for (const f of ['config.xml', 'icon.png', 'index.html', 'main.js', 'service/service.js', 'style.css']) {
+  files[f] = new Uint8Array(fs.readFileSync(path.join(out, f)));
+}
+fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
+const wgt = zipSync(files, { level: 9, mtime: new Date(2026, 0, 1) });
+fs.writeFileSync(path.join(root, 'dist/MarkdownViewer.wgt'), wgt);
+console.log(`dist/MarkdownViewer.wgt ${version}, ${Math.round(wgt.length / 1024)} KB`);
