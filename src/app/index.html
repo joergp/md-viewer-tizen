@@ -10,9 +10,9 @@
 
 <div id="home" class="screen">
   <section id="send">
-    <h1>Markdown Viewer</h1>
+    <h1 id="sendTitle">Markdown Viewer</h1>
     <div id="sendReady" hidden>
-      <p class="lead" data-t="send.lead"></p>
+      <p class="lead" id="sendHint" data-t="send.lead"></p>
       <div id="qr"></div>
       <p class="address"><span data-t="send.address"></span><br><strong id="address"></strong></p>
       <p class="address" id="pinLine">PIN: <strong id="pin"></strong></p>
@@ -45,11 +45,11 @@
 </div>
 
 <div id="reader" class="screen" hidden>
-  <div id="scroll"><article id="content"></article></div>
-  <div id="progress"><div id="progressBar"></div></div>
+  <div id="moveHint" data-t="move.hint" hidden></div>
 </div>
 
 <div id="menu" hidden>
+  <h2 id="menuTitle"></h2>
   <div id="menuActions" class="list"></div>
   <h2 id="tocTitle" data-t="menu.toc"></h2>
   <div id="toc" class="list"></div>

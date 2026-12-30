@@ -14,7 +14,7 @@ The package is unsigned; Apps2Samsung has to sign it during installation. From T
 
 | Method | How it works |
 | --- | --- |
-| Phone or PC | Scan the QR code on the start screen, then paste text, choose a file or send a link |
+| Phone or PC | Scan the QR code on the start screen, then send up to four files or pasted texts at once, or a link |
 | USB drive | Copy `.md` files to the drive and choose *USB drive*. Images next to the file are displayed |
 | Web address | Enter the address of an `.md` file on the TV. Links to GitHub, GitLab and Gist are converted |
 | Command line | See below |
@@ -23,7 +23,7 @@ The package is unsigned; Apps2Samsung has to sign it during installation. From T
 curl --data-binary @notes.md "http://<TV-IP>:8765/api/doc?name=notes.md"
 ```
 
-If the PIN is enabled, add `-H "X-Pin: 1234"`. The response arrives only once the document is on the screen.
+Append `&place=add` to show the document next to those already open. If the PIN is enabled, add `-H "X-Pin: 1234"`. The response arrives only once the document is on the screen.
 
 Sending a file with the same name again replaces the old one, and the TV stays at the same position. The last 50 documents are kept on the TV.
 
@@ -31,9 +31,17 @@ Sending a file with the same name again replaces the old one, and the TV stays a
 
 Up and down scroll; left and right or the channel keys turn pages. OK opens the menu with the table of contents, font size, light/dark and highlighting. Back returns to the start screen.
 
+## Several documents side by side
+
+Up to four documents can be open at once, each in its own column with its own scroll position and highlight. Left and right then switch between the columns; the channel keys still turn pages.
+
+- **Web form:** With two or more documents, *Show side by side* is preselected. Without it, only the first one is opened and the others go to the document list.
+- **Add Markdown Document** in the menu opens the document selection. Whatever is chosen there or sent from the phone meanwhile becomes a new column.
+- **Move** carries the column left or right, **Close** removes it; the document stays in the list.
+
 ## Highlighting
 
-For recipes and instructions: up and down jump from item to item (heading, paragraph, list item, table row, image, code block, diagram). The current item is highlighted and the rest is dimmed. Left and right turn pages as usual; after ten seconds the view jumps back to the highlight, while up or down moves the highlight onto the page being shown. It can be switched on in the menu while reading, in the settings and in the web form.
+For recipes and instructions: up and down jump from item to item (heading, paragraph, list item, table row, image, code block, diagram). The current item is highlighted and the rest is dimmed. With a single document, left and right turn pages as usual; after ten seconds the view jumps back to the highlight, while up or down moves the highlight onto the page being shown. It can be switched on in the menu while reading, in the settings and in the web form.
 
 ## Languages
 
@@ -62,7 +70,7 @@ npm test
 npm run build  # creates dist/MarkdownViewer.wgt
 ```
 
-- `src/app` is the interface on the TV.
+- `src/app` is the interface on the TV; `column.js` is one document in the reading view.
 - `src/diagrams` contains two renderers: beautiful-mermaid (fast, in a web worker) for flowcharts and state, sequence, class and ER diagrams, and Mermaid for everything else. `simple.js` decides line by line and hands over to Mermaid when in doubt. Mermaid 11 is deliberate: version 13 uses CSS colour functions that Tizen 6.5 does not know.
 - `design/icon.svg` is the source of `src/app/icon.png`.
 - `src/service` is the Node.js service with the web server and the upload page. It is written in ES5 because older TVs have a very old Node version.

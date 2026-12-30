@@ -22,12 +22,21 @@
   /* 40px high visually, 44px tap area. */
   button::after { content:""; position:absolute; top:-2px; right:0; bottom:-2px; left:0; }
   .pair button::after { top:-3px; bottom:-3px; }
+  .plain { background:var(--bg); color:var(--ink); border:1px solid var(--line); }
+  textarea + textarea { margin-top:12px; min-height:140px; }
   button:disabled { opacity:.5; }
   :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   button:focus { z-index:1; }
-  input[type="file"] { height:auto; padding:5px; }
-  ::-webkit-file-upload-button { font:inherit; font-weight:600; height:32px; margin:0 10px 0 0; padding:0 12px; border:1px solid var(--line); border-radius:5px; background:var(--card); color:var(--ink); cursor:pointer; }
-  ::file-selector-button { font:inherit; font-weight:600; height:32px; margin:0 10px 0 0; padding:0 12px; border:1px solid var(--line); border-radius:5px; background:var(--card); color:var(--ink); cursor:pointer; }
+  /* Visually replaced by its label, but still reachable with the keyboard. */
+  #file { position:absolute; width:1px; height:1px; padding:0; opacity:0; overflow:hidden; }
+  #file:focus-visible + label { outline:3px solid var(--accent); outline-offset:2px; }
+  label.button { display:inline-block; margin:0 0 20px; padding:9px 16px; font-size:16px; line-height:20px; border-radius:8px; cursor:pointer; }
+  #files { list-style:none; margin:0; padding:0; }
+  #files li { display:flex; align-items:center; margin:0 0 8px; padding:0 0 0 12px; border:1px solid var(--line); border-radius:8px; }
+  #files span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #files button { margin:0; min-width:44px; background:none; color:var(--soft); }
+  #besideBox { display:flex; align-items:center; min-height:44px; margin:12px 0 0; cursor:pointer; }
+  #beside { width:22px; height:22px; margin:0 10px 0 0; accent-color:var(--accent); }
   .drag { outline:3px dashed var(--accent); }
   #pin { max-width:160px; font-size:20px; letter-spacing:.2em; }
   .pair { display:flex; }
@@ -38,13 +47,11 @@
   .msg.good { color:var(--accent); border-color:var(--accent); }
   .msg.bad { color:var(--bad); border-color:var(--bad); }
   #guideTitle { margin-top:20px; }
-  #guideHint { margin:0 0 12px; color:var(--soft); font-size:15px; }
+  .hint { margin:0 0 12px; color:var(--soft); font-size:15px; }
   footer { color:var(--soft); font-size:15px; }
   @media (min-width:700px) and (hover:hover) and (pointer:fine) {
     button { min-height:36px; }
     input { height:40px; }
-    ::-webkit-file-upload-button { height:28px; }
-    ::file-selector-button { height:28px; }
   }
   [hidden] { display:none !important; }
 </style>
@@ -56,14 +63,26 @@
     <label for="pin" data-t="web.pin"></label>
     <input id="pin" inputmode="numeric" autocomplete="off" maxlength="4">
   </section>
-  <section>
-    <label for="text" data-t="web.text"></label>
-    <textarea id="text" spellcheck="false"></textarea>
-    <button id="sendText" data-t="web.sendText"></button>
+  <section id="place" hidden>
+    <h2 id="placeTitle" data-t="web.place"></h2>
+    <div class="pair" role="group" aria-labelledby="placeTitle">
+      <button data-set="place=" aria-pressed="true" data-t="web.placeReplace"></button>
+      <button data-set="place=add" aria-pressed="false" data-t="web.placeAdd"></button>
+    </div>
   </section>
-  <section id="drop">
-    <label for="file" data-t="web.file"></label>
+  <section id="docs">
+    <h2 id="docsTitle" data-t="web.docs"></h2>
+    <p class="hint" data-t="web.docsHint"></p>
+    <ul id="files"></ul>
     <input id="file" type="file" multiple>
+    <label for="file" class="button plain" data-t="web.file"></label>
+    <div id="texts">
+      <label for="text" data-t="web.text"></label>
+      <textarea id="text" spellcheck="false"></textarea>
+    </div>
+    <button id="moreText" class="plain" data-t="web.moreText"></button>
+    <label id="besideBox" hidden><input id="beside" type="checkbox" checked><span data-t="web.beside"></span></label>
+    <div><button id="send" data-t="web.send"></button></div>
   </section>
   <section>
     <label for="url" data-t="web.url"></label>
@@ -77,7 +96,7 @@
       <button data-set="theme=dark" aria-pressed="false" data-t="web.dark"></button>
     </div>
     <h2 id="guideTitle" data-t="web.guide"></h2>
-    <p id="guideHint" data-t="web.guideHint"></p>
+    <p class="hint" data-t="web.guideHint"></p>
     <div class="pair" role="group" aria-labelledby="guideTitle">
       <button data-set="guide=off" aria-pressed="false" data-t="web.off"></button>
       <button data-set="guide=on" aria-pressed="false" data-t="web.on"></button>
@@ -101,11 +120,16 @@
   Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = t(el.getAttribute('data-t')); });
   $('text').placeholder = t('web.textPlaceholder');
 
+  var MAX = 4;
+  var place = '';
+  var files = [];
+
   var m = /k=(\d{4})/.exec(location.hash);
   if (m) $('pin').value = m[1];
 
   function mark(setting) {
     var name = setting.split('=')[0];
+    if (name === 'place') place = setting.split('=')[1];
     if (name === 'theme') document.documentElement.className = setting.split('=')[1];
     Array.prototype.forEach.call(document.querySelectorAll('[data-set^="' + name + '="]'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-set') === setting));
@@ -121,6 +145,8 @@
       mark('theme=' + s.theme);
       mark('guide=' + (s.guide ? 'on' : 'off'));
       $('version').textContent = 'Markdown Viewer ' + s.version;
+      $('place').hidden = !s.columns || s.adding;
+      if (s.adding) mark('place=add');
       $('pinbox').hidden = !s.pinRequired || !!$('pin').value;
     };
     x.send();
@@ -161,41 +187,109 @@
         if (x.status === 200 && r.ok) {
           if (!r.shown) say(section, t('web.waiting'));
           else say(section, r.title ? t('web.sent', r.title) : t('web.changed'), 'good');
-          return resolve(true);
+          return resolve(r);
         }
         if (x.status === 401) { $('pinbox').hidden = false; $('pin').focus(); }
-        say(section, r.error ? t('error.' + r.error, r.detail) : t('error.failed', x.status), 'bad');
-        resolve(false);
+        say(section, (name ? name + ': ' : '') + (r.error ? t('error.' + r.error, r.detail) : t('error.failed', x.status)), 'bad');
+        resolve(null);
       };
       x.onerror = function () {
         busy(false);
         say(section, t('web.unreachable'), 'bad');
-        resolve(false);
+        resolve(null);
       };
       x.send(body);
     });
   }
 
-  $('sendText').onclick = function () { post('/api/doc', $('text').value, this.parentNode); };
-  $('sendUrl').onclick = function () { post('/api/url', $('url').value, this.parentNode); };
+  function filledTexts() {
+    return Array.prototype.filter.call(document.querySelectorAll('#texts textarea'), function (el) { return el.value.trim(); });
+  }
+
+  function drawDocs() {
+    $('files').textContent = '';
+    files.forEach(function (file) {
+      var li = document.createElement('li');
+      var name = document.createElement('span');
+      var remove = document.createElement('button');
+      name.textContent = file.name;
+      remove.textContent = '\u2715';
+      remove.setAttribute('aria-label', t('web.remove', file.name));
+      remove.onclick = function () { files.splice(files.indexOf(file), 1); drawDocs(); };
+      li.appendChild(name);
+      li.appendChild(remove);
+      $('files').appendChild(li);
+    });
+    $('besideBox').hidden = files.length + filledTexts().length < 2;
+  }
+
+  /* Sends the documents one after the other. Side by side, they replace what is open or join it together;
+     otherwise only the first one is opened and the rest is stored on the TV. */
+  function sendDocs() {
+    var section = $('docs');
+    var docs = files.map(function (f) { return { name: f.name, body: f }; })
+      .concat(filledTexts().map(function (el) { return { name: '', body: el.value }; }));
+    if (!docs.length) return say(section, t('error.empty'), 'bad');
+    if (docs.length > MAX) return say(section, t('web.tooMany'), 'bad');
+    var beside = docs.length > 1 && $('beside').checked;
+    var titles = [];
+    var names = {};
+    return docs.reduce(function (before, doc, i) {
+      return before.then(function (ok) {
+        if (!ok) return ok;
+        // Files from different folders may share a name; on the TV they would replace each other.
+        var name = doc.name;
+        for (var n = 2; name && names['$' + name]; n++) name = doc.name.replace(/(\.[^.]*)?$/, ' (' + n + ')$1');
+        names['$' + name] = true;
+        var where = i ? (beside ? 'more' : 'store') : place || (beside ? 'only' : '');
+        return post('/api/doc?name=' + encodeURIComponent(name) + '&place=' + where, doc.body, section, name).then(function (r) {
+          if (r && r.shown) titles.push(r.title);
+          return r;
+        });
+      });
+    }, Promise.resolve(true)).then(function () {
+      if (titles.length === docs.length) {
+        say(section, t('web.sent', titles.join(t('web.join'))), 'good');
+        files = [];
+        filledTexts().forEach(function (el) { el.value = ''; });
+        $('beside').checked = true;
+        drawDocs();
+      }
+      refresh();
+    });
+  }
+
+  $('send').onclick = sendDocs;
+  $('texts').oninput = drawDocs;
+  $('moreText').onclick = function () {
+    var el = $('text').cloneNode(false);
+    el.removeAttribute('id');
+    el.value = '';
+    el.setAttribute('aria-label', t('web.text') + ' ' + $('texts').children.length);
+    $('texts').appendChild(el);
+    el.focus();
+    this.hidden = $('texts').querySelectorAll('textarea').length >= MAX;
+  };
+  $('sendUrl').onclick = function () { post('/api/url?place=' + place, $('url').value, this.parentNode).then(refresh); };
+  $('place').onclick = function (e) {
+    var setting = e.target.getAttribute('data-set');
+    if (setting) mark(setting);
+  };
   $('look').onclick = function (e) {
     var setting = e.target.getAttribute('data-set');
     if (setting) post('/api/setting', setting, $('look')).then(function (ok) { if (ok) mark(setting); });
   };
 
-  function sendFiles(list) {
-    Array.prototype.slice.call(list).reduce(function (before, file) {
-      return before.then(function (ok) {
-        return ok && post('/api/doc?name=' + encodeURIComponent(file.name), file, $('drop'), file.name);
-      });
-    }, Promise.resolve(true)).then(function () { $('file').value = ''; });
+  function addFiles(list) {
+    files = files.concat(Array.prototype.slice.call(list));
+    drawDocs();
   }
-  $('file').onchange = function () { if (this.files.length) sendFiles(this.files); };
-  document.addEventListener('dragover', function (e) { e.preventDefault(); $('drop').className = 'drag'; });
-  document.addEventListener('dragleave', function () { $('drop').className = ''; });
+  $('file').onchange = function () { addFiles(this.files); this.value = ''; };
+  document.addEventListener('dragover', function (e) { e.preventDefault(); $('docs').className = 'drag'; });
+  document.addEventListener('dragleave', function () { $('docs').className = ''; });
   document.addEventListener('drop', function (e) {
-    e.preventDefault(); $('drop').className = '';
-    if (e.dataTransfer.files.length) sendFiles(e.dataTransfer.files);
+    e.preventDefault(); $('docs').className = '';
+    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
   });
 })();
 </script>

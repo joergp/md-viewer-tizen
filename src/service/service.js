@@ -33,6 +33,8 @@ var pin = '';
 var pinRequired = false;
 var theme = 'dark';
 var guide = false;
+var columns = 0;
+var adding = false;
 var pending = {};
 var queue = [];
 var nextId = 1;
@@ -251,6 +253,8 @@ function handleLocal(req, res, path, query) {
     pinRequired = query.pin === '1';
     theme = query.theme === 'light' ? 'light' : 'dark';
     guide = query.guide === '1';
+    columns = Number(query.columns) || 0;
+    adding = query.adding === '1';
     return send(res, 200, { ok: true }, headers);
   }
   if (path === '/api/local/fetch') {
@@ -273,7 +277,7 @@ function handle(req, res) {
   if (path.indexOf('/api/local/') === 0) return handleLocal(req, res, path, parsed.query);
   if (!isOwnPage(req)) return send(res, 403, { error: 'origin' });
   if (req.method === 'GET' && path === '/api/state') {
-    return send(res, 200, { version: VERSION, pinRequired: pinRequired, theme: theme, guide: guide });
+    return send(res, 200, { version: VERSION, pinRequired: pinRequired, theme: theme, guide: guide, columns: columns, adding: adding });
   }
   if (req.method === 'GET' && path === '/') {
     return send(res, 200, uploadPage, {
@@ -282,6 +286,12 @@ function handle(req, res) {
   }
   if (req.method !== 'POST' || (path !== '/api/doc' && path !== '/api/url' && path !== '/api/setting')) {
     return send(res, 404, { error: 'failed', detail: path });
+  }
+
+  // Next to the documents already open, instead of them, or only stored
+  function placed(item) {
+    if (/^(add|more|only|store)$/.test(parsed.query.place)) item.place = parsed.query.place;
+    return item;
   }
 
   var denied = checkPin(req);
@@ -299,10 +309,10 @@ function handle(req, res) {
     if (path === '/api/url') {
       var link = text.trim();
       if (!/^https?:\/\/\S+$/i.test(link)) return send(res, 400, { error: 'address' });
-      return push({ type: 'url', url: link }, res);
+      return push(placed({ type: 'url', url: link }), res);
     }
     var name = String(parsed.query.name || '').slice(0, 120);
-    return push({ type: 'doc', name: name, text: text }, res);
+    return push(placed({ type: 'doc', name: name, text: text }), res);
   });
 }
 

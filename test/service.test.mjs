@@ -72,6 +72,15 @@ test('processed documents are not repeated after an app restart', async () => {
   assert.deepEqual((await poll(0)).items.map((i) => i.name), ['b.md']);
 });
 
+test('the wanted place is passed on, anything unknown is dropped', async () => {
+  const sent = [post('/api/doc?name=c.md&place=add', '# C'), post('/api/doc?name=d.md&place=x', '# D')];
+  await Promise.all(sent.map((_, i) => pause(100 * (i + 1))));
+  const items = (await poll(3)).items.sort((a, b) => a.name.localeCompare(b.name));
+  assert.deepEqual(items.map((i) => i.place), ['add', undefined]);
+  await Promise.all(items.map((i) => result(i.id, { title: i.name })));
+  await Promise.all(sent);
+});
+
 test('links: only http and https', async () => {
   assert.equal((await post('/api/url', 'file:///etc/passwd')).status, 400);
 });
@@ -99,8 +108,8 @@ test('the internal API rejects foreign web pages and host names', async () => {
 });
 
 test('PIN enabled: a wrong one is rejected and locked out after five attempts', async () => {
-  await fetch(base + '/api/local/config?pin=1&theme=light');
-  assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, pinRequired: true, theme: 'light', guide: false });
+  await fetch(base + '/api/local/config?pin=1&theme=light&columns=2&adding=1');
+  assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, pinRequired: true, theme: 'light', guide: false, columns: 2, adding: true });
   assert.equal((await post('/api/setting', 'theme=bunt')).status, 401);
   assert.equal((await post('/api/setting', 'theme=bunt', { 'X-Pin': info.pin })).status, 400);
   for (let i = 0; i < 5; i++) assert.equal((await post('/api/doc', 'x', { 'X-Pin': '0000' })).status, 401);
