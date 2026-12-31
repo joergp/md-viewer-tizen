@@ -32,4 +32,8 @@ jobs:
         run: npm ci && npm test
       # The catalog downloads the first file of a release, so attach only this one.
       - if: steps.version.outputs.new
-        run: gh release create "${{ steps.version.outputs.tag }}" dist/MarkdownViewer.wgt --target "$GITHUB_SHA" --generate-notes
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          awk -v v="${tag#v}" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "No entry for $tag in CHANGELOG.md"; exit 1; }
+          gh release create "$tag" dist/MarkdownViewer.wgt --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md

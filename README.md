@@ -112,7 +112,7 @@ npm run build  # creates dist/MarkdownViewer.wgt
 - `src/service` is the Node.js service with the web server and the upload page. It is written in ES5 because older TVs have a very old Node version.
 - `src/service/preview.js` is the preview in the web form. It uses the app's renderer and is embedded in the service.
 - The app finds the service at `127.0.0.1`, ports 8765 to 8769, and long-polls for new documents.
-- After an update, the app recognises an old service that is still running by its build ID, a hash of the sources. For a release, increase the version in `package.json`. Once the new version is on `main`, `.github/workflows/release.yml` tests it and publishes it as a GitHub release. The Apps2Samsung catalog takes the file from there and expects exactly one file per release.
+- After an update, the app recognises an old service that is still running by its build ID, a hash of the sources. For a release, increase the version in `package.json` and add an entry to `CHANGELOG.md`, which becomes the release notes. Once the new version is on `main`, `.github/workflows/release.yml` tests it and publishes it as a GitHub release. The Apps2Samsung catalog takes the file from there and expects exactly one file per release.
 
 Background: [Web service](https://docs.stg.tizen.org/application/web/guides/applications/service-app/), [USB storage](https://developer.samsung.com/smarttv/develop/guides/data-handling/handling-usb-storages.html), [TV browser versions](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 
