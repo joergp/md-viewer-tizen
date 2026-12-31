@@ -1,5 +1,5 @@
 import qrcode from 'qrcode-generator';
-import { titleOf } from './markdown.js';
+import { partsOf, titleOf } from './markdown.js';
 import { allDocs, saveDoc, removeDoc, loadSettings, saveSettings } from './store.js';
 import { receive, loadUrl, configure } from './receiver.js';
 import { prepareDiagrams } from './diagrams.js';
@@ -136,8 +136,12 @@ function describe(d) {
 
 async function refreshLibrary() {
   const index = focused ? Array.from(ui.docs.children).indexOf(focused) : -1;
-  const docs = (await allDocs()).filter((d) => !columnOf(d.id));
-  fill(ui.docs, docs.map((d) => item(d.title, describe(d), () => openDoc(d, here()))), t('home.empty'));
+  const docs = (await allDocs()).filter((d) => {
+    const open = columnsOf(d.id);
+    return !open.length || open.length < open[0].parts;
+  });
+  const choose = (d) => { try { openDoc(d, here()); } catch (e) { toast(failure(e)); } };
+  fill(ui.docs, docs.map((d) => item(d.title, describe(d), () => choose(d))), t('home.empty'));
   if (index >= 0 && screen === 'home') focus(ui.docs.querySelectorAll('.f')[index] || ui.openUrl);
 }
 
@@ -166,7 +170,7 @@ function screenSaver(allowed) {
 
 /* ---------- Reading: up to four documents side by side ---------- */
 
-const columnOf = (id) => columns.find((c) => c.doc.id === id);
+const columnsOf = (id) => columns.filter((c) => c.doc.id === id); // several if the document is split
 /* Switches a checkbox and stores it with the document. */
 function toggle(column, li) {
   if (!column.toggle(li)) return false;
@@ -237,9 +241,9 @@ function close(column) {
   column.remove();
 }
 
-function closeActive() {
-  if (columns.length < 2) return goHome();
-  arrange(() => columns.splice(active, 1).forEach(close));
+function closeColumns(list) {
+  if (list.length === columns.length) return goHome();
+  arrange(() => list.forEach((c) => { columns.splice(columns.indexOf(c), 1); close(c); }));
   return tellService();
 }
 
@@ -267,28 +271,39 @@ function endMove(keep) {
 /* 'add': next to the open documents, 'more': likewise, but the current column stays active,
    'only': instead of them, 'store': only into the list of documents. Without any of these,
    a document updates its own column if it has one and replaces everything if not. */
-function placeFor(id, place) {
+function placeFor(id, place, count) {
   if (adding() && place !== 'store') place = 'add';
-  if (place !== 'only' && columnOf(id)) return 'update';
-  if ((place === 'add' || place === 'more') && columns.length >= MAX_COLUMNS) throw fail('full');
+  const open = columnsOf(id).length;
+  if (place !== 'only' && open) place = 'update';
+  const others = place === 'update' ? columns.length - open : place === 'add' || place === 'more' ? columns.length : 0;
+  if (others + count > MAX_COLUMNS) throw fail('full');
   return place;
 }
 
 function openDoc(d, wanted) {
-  const place = placeFor(d.id, wanted);
+  const parts = partsOf(d.text, MAX_COLUMNS);
+  const place = placeFor(d.id, wanted, parts.length);
   endMove(true);
-  const column = place === 'update' ? columnOf(d.id) : new Column(ui.reader, covered);
-  if (place === 'update') {
-    active = columns.indexOf(column);
-    drawColumns();
-  } else {
+  const old = place === 'update' ? columnsOf(d.id) : [];
+  const shown = parts.map((p, i) => old.find((c) => c.part === i) || new Column(ui.reader, covered));
+  const same = old.length === parts.length && shown.every((c) => old.indexOf(c) >= 0);
+  const current = columns[active];
+  if (!same) {
     arrange(() => {
-      if (place !== 'add' && place !== 'more') columns.splice(0).forEach(close);
-      columns.push(column);
-      if (place !== 'more') active = columns.length - 1;
+      if (place === 'update') {
+        old.forEach((c) => { c.remember(); if (shown.indexOf(c) < 0) c.remove(); });
+        const rest = columns.filter((c) => old.indexOf(c) < 0);
+        rest.splice(columns.indexOf(old[0]), 0, ...shown);
+        columns.splice(0, columns.length, ...rest);
+      } else {
+        if (place !== 'add' && place !== 'more') columns.splice(0).forEach(close);
+        columns.push(...shown);
+      }
     });
   }
-  column.load(d, settings);
+  const stay = place === 'more' || shown.indexOf(current) >= 0;
+  switchTo(columns.indexOf(stay ? current : shown[0]));
+  shown.forEach((c, i) => c.load(d, settings, parts, i));
   alignTitles();
   columns.forEach((c) => c.refit(c.place()));
   show('reader');
@@ -309,17 +324,15 @@ async function addDoc({ source, name, url, text }, place) {
     id: known ? known.id : Date.now() + '-' + Math.random().toString(36).slice(2, 8),
     source, name: name || '', url: url || '', text, title: titleOf(text, name), time: Date.now(),
   };
-  placeFor(d.id, place); // nothing is stored if there is no room
-  const open = columnOf(d.id);
-  if (open) open.remember();
-  const old = open ? open.doc : known;
-  d.position = old ? old.position : 0;
-  d.current = old ? old.current : 0;
-  if (open) open.doc = d; // closing it must not store the old text again
+  const count = partsOf(text, MAX_COLUMNS).length;
+  if (place !== 'store' || columnsOf(d.id).length) placeFor(d.id, place, count); // nothing is stored if there is no room
+  const open = columnsOf(d.id);
+  open.forEach((c) => c.remember());
+  const { position, current, places } = open.length ? open[0].doc : known || {};
+  Object.assign(d, { position: position || 0, current: current || 0, places });
+  open.forEach((c) => { c.doc = d; }); // closing them must not store the old text again
   await saveDoc(d);
-  if (open && place === 'store') { open.load(d, settings); alignTitles(); }
-  else if (place === 'store') refreshLibrary();
-  else openDoc(d, place);
+  if (place !== 'store' || open.length) openDoc(d, place); else refreshLibrary();
   return d.title;
 }
 
@@ -382,12 +395,12 @@ function drawMenu(focusIndex) {
     item(t('menu.add'), full ? t('menu.addFull') : '', full ? null : () => { closeMenu(); showHome(); }, full ? 'off' : ''),
   ];
   if (several) actions.push(item(t('menu.move'), '', () => { closeMenu(); startMove(); }));
-  actions.push(item(t('menu.close'), '', () => { closeMenu(); closeActive(); }));
+  actions.push(item(t('menu.close'), '', () => { closeMenu(); closeColumns([columns[active]]); }));
   if (doc.source === 'url') actions.push(item(t('menu.reload'), '', () => { closeMenu(); openWeb(doc.url, 'add'); }));
   if (doc.id !== 'example') {
     actions.push(item(t('menu.delete'), '', async () => {
       closeMenu();
-      closeActive();
+      closeColumns(columnsOf(doc.id));
       await removeDoc(doc.id);
       if (screen === 'home') showHome();
     }));

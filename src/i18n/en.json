@@ -99,5 +99,5 @@
   "error.origin": "Please open the address shown on the TV directly",
   "error.noUsb": "No USB access on this device",
   "error.noTizen": "not a Tizen device",
-  "error.full": "Four documents are already open on the TV. Please close one there first"
+  "error.full": "There is no room left on the TV: at most four columns fit side by side. Please close one there first"
 }

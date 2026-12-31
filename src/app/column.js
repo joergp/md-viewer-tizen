@@ -1,4 +1,4 @@
-/* One document in the reading view: heading, scrolling and highlight of its own. */
+/* One document, or one part of it, in the reading view: heading, scrolling and highlight of its own. */
 import { render } from './markdown.js';
 import { drawDiagrams } from './diagrams.js';
 import { objectsIn } from './guide.js';
@@ -25,6 +25,8 @@ export class Column {
     this.content = div('content', this.scroll, 'article');
     this.bar = div('progressBar', div('progress', view));
     this.doc = null;
+    this.part = 0;
+    this.parts = 1;
     this.headings = [];
     this.titled = false;
     this.lead = null; // the # heading at the start of the document, if any
@@ -36,19 +38,23 @@ export class Column {
     this.restore = null;
   }
 
-  load(doc, settings) {
+  load(doc, settings, parts, part) {
     this.stopBrowsing();
     this.doc = doc;
-    this.headings = render(doc.text, this.content, doc.url);
+    this.part = part;
+    this.parts = parts.length;
+    const saved = this.saved();
+    this.headings = render(parts[part], this.content, doc.url);
     const first = this.content.firstElementChild;
     this.lead = first && first.tagName === 'H1' && first.textContent.trim() ? first : null;
-    this.title.textContent = this.lead ? this.lead.textContent.trim() : doc.name.replace(/(.)\.[a-z]\w{0,9}$/i, '$1') || doc.title;
+    this.title.textContent = this.lead ? this.lead.textContent.trim()
+      : ((doc.name || '').replace(/(.)\.[a-z]\w{0,9}$/i, '$1') || doc.title) + (part ? ' (' + (part + 1) + ')' : '');
     this.showTitle(this.titled);
     this.fitTables();
     // Diagrams change the height; keep returning to the saved position until somebody scrolls.
-    this.restore = () => this.scrollTo((doc.position || 0) * this.maxScroll(), true);
+    this.restore = () => this.scrollTo((saved.position || 0) * this.maxScroll(), true);
     this.restore();
-    this.setGuide(settings.guide, doc.current || 0);
+    this.setGuide(settings.guide, saved.current || 0);
     this.draw(settings).then(() => { if (this.doc === doc) this.restore = null; });
   }
 
@@ -67,11 +73,19 @@ export class Column {
     else if (this.restore) this.restore();
   }
 
+  /* Where the document keeps the reading position of this column */
+  saved() {
+    if (this.parts === 1) return this.doc;
+    const places = this.doc.places = this.doc.places || [];
+    return places[this.part] = places[this.part] || {};
+  }
+
   /* Writes the reading position to the document. */
   remember() {
+    const saved = this.saved();
     const max = this.maxScroll();
-    this.doc.position = max > 0 ? this.scroll.scrollTop / max : 0;
-    if (this.objects.length) this.doc.current = this.current;
+    saved.position = max > 0 ? this.scroll.scrollTop / max : 0;
+    if (this.objects.length) saved.current = this.current;
   }
 
   remove() {

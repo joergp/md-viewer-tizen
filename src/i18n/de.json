@@ -99,5 +99,5 @@
   "error.origin": "Bitte die Adresse vom TV-Bildschirm direkt öffnen",
   "error.noUsb": "Kein USB-Zugriff auf diesem Gerät",
   "error.noTizen": "kein Tizen-Gerät",
-  "error.full": "Auf dem TV sind schon vier Dokumente offen. Bitte dort zuerst eines schließen"
+  "error.full": "Auf dem TV ist kein Platz mehr, es passen höchstens vier Spalten nebeneinander. Bitte dort zuerst eine schließen"
 }

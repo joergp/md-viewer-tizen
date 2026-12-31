@@ -41,6 +41,22 @@ Up to four documents can be open at once, each in its own column with its own sc
 
 The column title is the `#` heading at the start of the document, which is then left out of the text, or else the file name without its extension.
 
+### One document in several columns
+
+A line containing only `<!-- column -->` starts a new column. Other Markdown viewers do not show it.
+
+```markdown
+# Ingredients
+- [ ] 300 g rice
+
+<!-- column -->
+
+# Steps
+1. Fry the rice
+```
+
+The document stays one entry in the list and opens with all its columns. Markers in code blocks do not count, empty sections are skipped, and anything after the fourth section stays in the fourth column. See [`demo/5-spalten.md`](demo/5-spalten.md).
+
 ## Highlighting
 
 For recipes and instructions: up and down jump from item to item (heading, paragraph, list item, table row, image, code block, diagram). The current item is highlighted and the rest is dimmed. With a single document, left and right turn pages as usual; after ten seconds the view jumps back to the highlight, while up or down moves the highlight onto the page being shown. It can be switched on in the menu while reading, in the settings and in the web form.

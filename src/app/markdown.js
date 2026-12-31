@@ -3,6 +3,7 @@ import footnote from 'markdown-it-footnote';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 import { t } from './i18n.js';
+import { mayHaveColumns, splitColumns } from './segments.js';
 
 function highlight(code, lang) {
   if (lang && hljs.getLanguage(lang)) {
@@ -62,11 +63,20 @@ function resolveUrl(src, base) {
   try { return new URL(src, base).href; } catch (e) { return ''; }
 }
 
-/* Writes the document to `target` and returns the headings for the table of contents. */
-export function render(text, target, base) {
+/* The parts of a document that get a column each; usually just one. */
+export function partsOf(text, max) {
   const { body } = splitFrontMatter(text);
-  const firstLine = text.slice(0, text.length - body.length).split(/\r\n?|\n/).length - 1;
-  const html = md.render(body, { firstLine });
+  const offset = text.slice(0, text.length - body.length).split(/\r\n?|\n/).length - 1;
+  if (!mayHaveColumns(body)) return [{ text: body, firstLine: offset }];
+  const env = {};
+  // Link targets may be defined in another part.
+  return splitColumns(body, md.parse(body, env), max)
+    .map((p) => ({ text: p.text, firstLine: p.firstLine + offset, references: env.references }));
+}
+
+/* Writes a part to `target` and returns the headings for the table of contents. */
+export function render({ text, firstLine, references }, target, base) {
+  const html = md.render(text, { firstLine, references: Object.assign({}, references) });
   const clean = DOMPurify.isSupported
     ? DOMPurify.sanitize(html, {
         RETURN_DOM_FRAGMENT: true,

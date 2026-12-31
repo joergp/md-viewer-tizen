@@ -31,6 +31,8 @@ flowchart LR
 
 Up to four documents fit side by side. In the menu, *Add Markdown Document* brings in another one: from the list, a USB drive, the web or your phone. *Move* changes the order, *Close* removes the column. The document stays stored on the TV.
 
+A single document can fill several columns too: a line containing only `<!-- column -->` starts the next column.
+
 ## Highlighting
 
 For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump from item to item and the current one is clearly marked. With a single document, *Left* and *Right* still turn pages so you can look something up: after ten seconds the view jumps back, or press *Up* or *Down* to continue on the page shown. Turn it on in the menu while reading, in *Settings* or on the web page.

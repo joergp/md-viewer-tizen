@@ -31,6 +31,8 @@ flowchart LR
 
 Bis zu vier Dokumente passen nebeneinander. Im Menü holt *Markdown-Dokument hinzufügen* ein weiteres dazu: aus der Liste, vom USB-Stick, aus dem Web oder vom Handy. *Verschieben* ändert die Reihenfolge, *Schließen* entfernt die Spalte. Das Dokument bleibt auf dem TV gespeichert.
 
+Auch ein einzelnes Dokument kann mehrere Spalten füllen: Eine eigene Zeile mit `<!-- column -->` beginnt die nächste Spalte.
+
 ## Hervorheben
 
 Für Kochrezepte und Anleitungen: Ist *Hervorheben* eingeschaltet, springen *Hoch* und *Runter* von Punkt zu Punkt und der aktuelle ist deutlich markiert. Bei einem einzelnen Dokument blättern *Links* und *Rechts* weiter zum Nachsehen: Nach zehn Sekunden springt die Anzeige zurück, mit *Hoch* oder *Runter* geht es auf der gezeigten Seite weiter. Einschalten geht im Menü beim Lesen, in den *Einstellungen* und auf der Webseite.
