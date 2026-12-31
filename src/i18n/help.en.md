@@ -21,6 +21,7 @@ flowchart LR
 | Key | While reading |
 | --- | --- |
 | Up, Down | Scroll |
+| Up, Down twice quickly | To the start or end |
 | Left, Right | Page back and forward, or switch columns when several documents are open |
 | Channel up, down | Page back and forward |
 | OK | Menu with contents, text size and colors |
@@ -35,7 +36,7 @@ A single document can fill several columns too: a line containing only `<!-- col
 
 ## Highlighting
 
-For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump from item to item and the current one is clearly marked. With a single document, *Left* and *Right* still turn pages so you can look something up: after ten seconds the view jumps back, or press *Up* or *Down* to continue on the page shown. Turn it on in the menu while reading, in *Settings* or on the web page.
+For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump from item to item and the current one is clearly marked. With a single document, *Left* and *Right* still turn pages so you can look something up: after ten seconds the view jumps back (also after going to the start or end), or press *Up* or *Down* to continue on the page shown. Turn it on in the menu while reading, in *Settings* or on the web page.
 
 *OK* ticks checkboxes (`- [ ]`). They stay ticked on the TV until the document is sent again. Try it:
 

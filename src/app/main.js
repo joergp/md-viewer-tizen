@@ -533,6 +533,22 @@ function openUsb() {
 
 /* ---------- Keys ---------- */
 
+/* Up and down act at once. Exactly two quick presses go to the start or end of the document; a third one
+   means fast scrolling, and holding the key does not count. */
+const DOUBLE_MS = 300;
+let taps = { count: 0 };
+
+function tap(by, repeat) {
+  const column = columns[active];
+  const quick = taps.by === by && taps.column === column && Date.now() - taps.time < DOUBLE_MS;
+  clearTimeout(taps.timer);
+  taps = { by, column, time: Date.now(), count: repeat ? 3 : quick ? taps.count + 1 : 1, index: quick ? taps.index : column.current };
+  column.go(by);
+  if (taps.count !== 2) return;
+  const { index } = taps;
+  taps.timer = setTimeout(() => { if (columns.indexOf(column) >= 0 && !covered()) column.toEnd(by, index); }, DOUBLE_MS);
+}
+
 function back() {
   if (!ui.menu.hidden) return closeMenu();
   if (screen === 'usb' && usbPath.length > 1) { usbPath.pop(); return drawUsb(); }
@@ -546,6 +562,7 @@ function back() {
 
 document.addEventListener('keydown', (e) => {
   const key = e.keyCode;
+  if (key !== KEY.UP && key !== KEY.DOWN) { clearTimeout(taps.timer); taps = { count: 0 }; }
   if (screen === 'url' && document.activeElement === ui.urlInput) {
     if (key === KEY.IME_OK || key === KEY.OK) { e.preventDefault(); ui.urlInput.blur(); focus(ui.urlGo); return; }
     if (key === KEY.IME_CANCEL) { ui.urlInput.blur(); return; }
@@ -564,7 +581,7 @@ document.addEventListener('keydown', (e) => {
     const pageUp = unlessMoving(() => column.page(-1));
     const pageDown = unlessMoving(() => column.page(1));
     const actions = {
-      [KEY.UP]: unlessMoving(() => column.go(-1)), [KEY.DOWN]: unlessMoving(() => column.go(1)),
+      [KEY.UP]: unlessMoving(() => tap(-1, e.repeat)), [KEY.DOWN]: unlessMoving(() => tap(1, e.repeat)),
       [KEY.LEFT]: sideways(-1), [KEY.RIGHT]: sideways(1),
       [KEY.CH_UP]: pageUp, [KEY.CH_DOWN]: pageDown, [KEY.PAGE_UP]: pageUp, [KEY.PAGE_DOWN]: pageDown,
       [KEY.OK]: () => { if (!moving) pressOk(e.repeat); else if (!e.repeat) endMove(true); },

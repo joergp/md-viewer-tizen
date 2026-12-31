@@ -209,9 +209,21 @@ export class Column {
     this.browsing = 0;
   }
 
-  /* Paging leaves the highlight in place. If nobody presses up or down afterwards, the view returns to it. */
   page(by) {
     this.scrollBy(by * this.scroll.clientHeight * 0.85);
+    this.returnLater();
+  }
+
+  /* To the start or end of the document; the highlight stays at or goes back to `index`. */
+  toEnd(by, index) {
+    if (this.objects.length) this.mark(index);
+    this.restore = null;
+    this.scrollTo(by < 0 ? 0 : this.maxScroll());
+    this.returnLater();
+  }
+
+  /* Looking around leaves the highlight in place. If nobody presses up or down afterwards, the view returns to it. */
+  returnLater() {
     if (!this.objects.length) return;
     clearTimeout(this.browsing);
     const back = () => {

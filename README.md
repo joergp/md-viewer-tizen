@@ -29,7 +29,7 @@ Sending a file with the same name again replaces the old one, and the TV stays a
 
 ## Remote control while reading
 
-Up and down scroll; left and right or the channel keys turn pages. OK opens the menu with the table of contents, font size, light/dark and highlighting. Back returns to the start screen.
+Up and down scroll; pressing one twice quickly goes to the start or end. Left and right or the channel keys turn pages. OK opens the menu with the table of contents, font size, light/dark and highlighting. Back returns to the start screen.
 
 ## Several documents side by side
 
@@ -59,7 +59,7 @@ The document stays one entry in the list (named by `title:` in the front matter,
 
 ## Highlighting
 
-For recipes and instructions: up and down jump from item to item (heading, paragraph, list item, table row, image, code block, diagram). The current item is highlighted and the rest is dimmed. With a single document, left and right turn pages as usual; after ten seconds the view jumps back to the highlight, while up or down moves the highlight onto the page being shown. It can be switched on in the menu while reading, in the settings and in the web form.
+For recipes and instructions: up and down jump from item to item (heading, paragraph, list item, table row, image, code block, diagram). The current item is highlighted and the rest is dimmed. With a single document, left and right turn pages as usual; after ten seconds the view jumps back to the highlight (also after a double press), while up or down moves the highlight onto the page being shown. It can be switched on in the menu while reading, in the settings and in the web form.
 
 OK ticks the highlighted checkbox (`- [ ]`); holding OK opens the menu. Ticks are stored in the TV's copy of the document and are lost when it is sent again.
 
