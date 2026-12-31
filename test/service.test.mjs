@@ -162,7 +162,7 @@ test('reachability: tries without an answer are lost', async (t) => {
 
 test('PIN enabled: a wrong one is rejected and locked out after five attempts', async () => {
   await fetch(base + '/api/local/config?pin=1&scheme=gruvbox&theme=light&columns=2&adding=1');
-  assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, pinRequired: true, scheme: 'gruvbox', theme: 'light', guide: false, columns: 2, adding: true });
+  assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, build: info.build, pinRequired: true, scheme: 'gruvbox', theme: 'light', guide: false, columns: 2, adding: true });
   assert.equal((await post('/api/setting', 'theme=bunt')).status, 401);
   assert.equal((await fetch(base + '/api/docs')).status, 401);
   assert.equal((await post('/api/setting', 'theme=bunt', { 'X-Pin': info.pin })).status, 400);

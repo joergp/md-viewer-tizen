@@ -20,6 +20,7 @@ var mergeTicks = require('./merge.js');
 
 var APP = 'md-viewer';
 var VERSION = __VERSION__;
+var BUILD = __BUILD__;
 var PREVIEW = __PREVIEW__;
 var PORTS = [8765, 8766, 8767, 8768, 8769];
 var MAX_BYTES = 5 * 1024 * 1024;
@@ -262,7 +263,7 @@ function handleLocal(req, res, path, query) {
   lastLocal = Date.now();
 
   if (path === '/api/local/info') {
-    return send(res, 200, { app: APP, version: VERSION, port: port, pin: pin, ips: localIps() }, headers);
+    return send(res, 200, { app: APP, version: VERSION, build: BUILD, port: port, pin: pin, ips: localIps() }, headers);
   }
   if (path === '/api/local/poll') {
     var since = Number(query.since) || 0;
@@ -330,7 +331,7 @@ function handle(req, res) {
   if (path.indexOf('/api/local/') === 0) return handleLocal(req, res, path, parsed.query);
   if (!isOwnPage(req)) return send(res, 403, { error: 'origin' });
   if (req.method === 'GET' && path === '/api/state') {
-    return send(res, 200, { version: VERSION, pinRequired: pinRequired, scheme: scheme, theme: theme, guide: guide, columns: columns, adding: adding });
+    return send(res, 200, { version: VERSION, build: BUILD, pinRequired: pinRequired, scheme: scheme, theme: theme, guide: guide, columns: columns, adding: adding });
   }
   if (req.method === 'GET' && path === '/') {
     return send(res, 200, uploadPage, {
@@ -338,7 +339,7 @@ function handle(req, res) {
     });
   }
   if (req.method === 'GET' && path === '/preview.js') {
-    // The page asks for it with the version in the address.
+    // The page asks for it with the build in the address.
     return send(res, 200, PREVIEW, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=604800' });
   }
   var reading = req.method === 'GET' && (path === '/api/docs' || path === '/api/doc');

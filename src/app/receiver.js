@@ -27,7 +27,7 @@ async function find() {
       const info = JSON.parse((await request(url + '/api/local/info', 1500)).text);
       if (info.app !== 'md-viewer') continue;
       // After an update the old service may still be running.
-      if (info.version !== __VERSION__) {
+      if (info.build !== __BUILD__) {
         await request(url + '/api/local/shutdown', 1500);
         await wait(1000);
         continue;

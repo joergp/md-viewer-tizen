@@ -45,12 +45,10 @@
   .pair button + button { border-radius:0 8px 8px 0; border-left:0; }
   .pair button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   #schemeTitle, #guideTitle { margin-top:20px; }
-  #schemes { display:flex; flex-wrap:wrap; margin:0 -8px -8px 0; }
-  #schemes button { display:flex; align-items:center; margin:0 8px 8px 0; padding:7px 12px 7px 8px; background:var(--bg); color:var(--ink); border:1px solid var(--line); }
-  #schemes button[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
-  /* A small sample in the colors of the scheme, in the light or dark variant that is active. */
-  .sample { width:34px; height:24px; margin-right:8px; padding:0 5px; border:1px solid var(--line); border-radius:5px; background:var(--bg); color:var(--accent); font-size:14px; line-height:22px; text-align:center; pointer-events:none; }
-  .sample b { color:var(--ink); }
+  select { width:100%; height:44px; padding:0 40px 0 12px; font:inherit; font-size:16px; color:var(--ink); border:1px solid var(--line); border-radius:8px; -webkit-appearance:none; appearance:none; cursor:pointer;
+    background:var(--bg); }
+  .select { position:relative; }
+  .select::after { content:""; position:absolute; right:18px; top:50%; width:8px; height:8px; margin-top:-7px; border:solid var(--soft); border-width:0 2px 2px 0; transform:rotate(45deg); pointer-events:none; }
   .msg { margin:12px 0 0; padding:8px 12px; border:0 solid var(--line); border-left-width:4px; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
   .msg.good { color:var(--accent); border-color:var(--accent); }
   .msg.bad { color:var(--bad); border-color:var(--bad); }
@@ -91,7 +89,7 @@
   footer { color:var(--soft); font-size:15px; }
   @media (min-width:700px) and (hover:hover) and (pointer:fine) {
     button { min-height:36px; }
-    input { height:40px; }
+    input, select { height:40px; }
   }
   [hidden] { display:none !important; }
 </style>
@@ -165,8 +163,8 @@
       <button data-set="theme=light" aria-pressed="false" data-t="web.light"></button>
       <button data-set="theme=dark" aria-pressed="false" data-t="web.dark"></button>
     </div>
-    <h2 id="schemeTitle" data-t="web.scheme"></h2>
-    <div id="schemes" role="group" aria-labelledby="schemeTitle"></div>
+    <label id="schemeTitle" for="scheme" data-t="web.scheme"></label>
+    <div class="select"><select id="scheme"></select></div>
     <h2 id="guideTitle" data-t="web.guide"></h2>
     <p class="hint" data-t="web.guideHint"></p>
     <div class="pair" role="group" aria-labelledby="guideTitle">
@@ -196,28 +194,23 @@
   var MAX = 4;
   var place = '';
   var files = [];
-  var version = '';
+  var build = '';
 
   var m = /k=(\d{4})/.exec(location.hash);
   if (m) $('pin').value = m[1];
 
   __SCHEMES__.forEach(function (id) {
-    var b = document.createElement('button');
-    b.setAttribute('data-set', 'scheme=' + id);
-    b.innerHTML = '<span class="sample" aria-hidden="true" data-scheme="' + id + '" data-theme="light"><b>A</b>a</span>';
-    b.appendChild(document.createTextNode(t('scheme.' + id)));
-    $('schemes').appendChild(b);
+    var option = document.createElement('option');
+    option.value = id;
+    option.textContent = t('scheme.' + id);
+    $('scheme').appendChild(option);
   });
 
   function mark(setting) {
     var name = setting.split('=')[0];
     if (name === 'place') place = setting.split('=')[1];
-    if (name === 'scheme') document.documentElement.setAttribute('data-scheme', setting.split('=')[1]);
-    if (name === 'theme') {
-      [document.documentElement].concat([].slice.call(document.querySelectorAll('.sample'))).forEach(function (el) {
-        el.setAttribute('data-theme', setting.split('=')[1]);
-      });
-    }
+    if (name === 'scheme' || name === 'theme') document.documentElement.setAttribute('data-' + name, setting.split('=')[1]);
+    if (name === 'scheme') $('scheme').value = setting.split('=')[1];
     Array.prototype.forEach.call(document.querySelectorAll('[data-set^="' + name + '="]'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-set') === setting));
     });
@@ -232,7 +225,7 @@
       mark('scheme=' + s.scheme);
       mark('theme=' + s.theme);
       mark('guide=' + (s.guide ? 'on' : 'off'));
-      version = s.version;
+      build = s.build;
       $('version').textContent = 'Markdown Viewer ' + s.version;
       $('place').hidden = !s.columns || s.adding;
       if (s.adding) mark('place=add');
@@ -333,7 +326,7 @@
   function loadPreview() {
     previewScript = previewScript || new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = '/preview.js?' + version;
+      s.src = '/preview.js?' + build;
       s.onload = function () { if (window.createPreview) resolve(window.createPreview); else reject(); };
       s.onerror = reject;
       document.body.appendChild(s);
@@ -457,6 +450,11 @@
   $('look').onclick = function (e) {
     var setting = e.target.getAttribute('data-set');
     if (setting) post('/api/setting', setting, $('look')).then(function (ok) { if (ok) mark(setting); });
+  };
+  $('scheme').onchange = function () {
+    var before = document.documentElement.getAttribute('data-scheme');
+    var setting = 'scheme=' + this.value;
+    post('/api/setting', setting, $('look')).then(function (ok) { mark(ok ? setting : 'scheme=' + before); });
   };
 
   /* ---------- Editing documents stored on the TV ---------- */

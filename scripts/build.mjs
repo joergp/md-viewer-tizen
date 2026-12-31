@@ -2,12 +2,19 @@
 import * as esbuild from 'esbuild';
 import { zipSync } from 'fflate';
 import { parse } from 'acorn';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'build/app');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+// Tells builds apart even if the version stays the same.
+const hash = createHash('sha256');
+for (const f of ['package-lock.json', 'scripts/build.mjs', ...fs.readdirSync(path.join(root, 'src'), { recursive: true }).map((f) => path.join('src', f)).sort()]) {
+  if (fs.statSync(path.join(root, f)).isFile()) hash.update(f).update(fs.readFileSync(path.join(root, f)));
+}
+const buildId = hash.digest('hex').slice(0, 12);
 // Every bundle notes which npm packages went into it, for the license file.
 const bundled = new Set();
 async function build(options) {
@@ -20,7 +27,7 @@ async function build(options) {
 }
 const common = {
   bundle: true, minify: true, charset: 'utf8', legalComments: 'inline', logLevel: 'error',
-  loader: { '.html': 'text', '.md': 'text' }, define: { __VERSION__: JSON.stringify(version) },
+  loader: { '.html': 'text', '.md': 'text' }, define: { __VERSION__: JSON.stringify(version), __BUILD__: JSON.stringify(buildId) },
 };
 
 // Old TV browsers do not know \p{…} in regexes; the script would fail to even load.
