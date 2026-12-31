@@ -153,8 +153,9 @@ body[data-size="4"] #reader { --size: 52px; }
 #menu .item { padding: 14px 24px; margin-bottom: 10px; font-size: 29px; }
 #menuTitle { flex: none; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #menu .off .name { opacity: .5; }
-#menuActions { flex: none; margin-bottom: 24px; }
-#toc { flex: 1 1 0; }
+#menuActions { flex: 0 1 auto; min-height: 0; margin-bottom: 24px; }
+#toc { flex: 1 0 170px; }
+#tocTitle { flex: none; }
 #toc .l2 { padding-left: 52px; }
 #toc .l3 { padding-left: 80px; }
 

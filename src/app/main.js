@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator';
 import { partsOf, titleOf } from './markdown.js';
-import { allDocs, saveDoc, removeDoc, loadSettings, saveSettings } from './store.js';
+import { allDocs, saveDoc, removeDoc, removeAllDocs, loadSettings, saveSettings } from './store.js';
 import { receive, loadUrl, configure } from './receiver.js';
 import { prepareDiagrams } from './diagrams.js';
 import { Column } from './column.js';
@@ -420,8 +420,35 @@ function drawMenu(focusIndex) {
       if (screen === 'home') showHome();
     }));
   }
+  actions.push(deleteAllItem(() => { openMenu(); focus(ui.menuActions.lastChild); }));
   fill(ui.menuActions, actions);
   focus(actions[focusIndex]);
+}
+
+/* Cannot be undone, so ask first; `cancel` leads back to the menu it came from. */
+const deleteAllItem = (cancel) => item(t('menu.deleteAll'), '', async () => {
+  const { length } = await allDocs();
+  if (ui.menu.hidden) return;
+  if (!length) { toast(t('menu.deleteNone')); return; }
+  ui.menuTitle.hidden = false;
+  ui.menuTitle.textContent = t('menu.deleteAsk');
+  showContents([]);
+  const actions = [
+    item(t('menu.cancel'), '', cancel),
+    item(t('menu.deleteYes', length), t('menu.deleteHint'), async () => {
+      closeMenu();
+      arrange(() => columns.splice(0).forEach((c) => c.remove()));
+      await removeAllDocs();
+      showHome();
+    }),
+  ];
+  fill(ui.menuActions, actions);
+  focus(actions[0]);
+});
+
+function showContents(items) {
+  ui.tocTitle.hidden = ui.toc.hidden = !items.length;
+  fill(ui.toc, items);
 }
 
 function openMenu() {
@@ -429,16 +456,14 @@ function openMenu() {
   ui.menu.hidden = false;
   ui.menuTitle.hidden = columns.length < 2;
   ui.menuTitle.textContent = column.title.textContent;
-  ui.tocTitle.hidden = !column.headings.length;
-  fill(ui.toc, column.headings.map((h) => item(h.text, '', () => { closeMenu(); column.jump(h.el); }, 'l' + h.level)));
+  showContents(column.headings.map((h) => item(h.text, '', () => { closeMenu(); column.jump(h.el); }, 'l' + h.level)));
   drawMenu(0);
 }
 
 function openSettings(focusIndex) {
   ui.menu.hidden = false;
   ui.menuTitle.hidden = true;
-  ui.tocTitle.hidden = true;
-  fill(ui.toc, []);
+  showContents([]);
   const actions = [
     themeItem(() => openSettings(0)),
     guideItem(() => openSettings(1)),
@@ -455,6 +480,7 @@ function openSettings(focusIndex) {
       applyLanguage();
       openSettings(3);
     }),
+    deleteAllItem(() => openSettings(4)),
   ];
   fill(ui.menuActions, actions);
   focus(actions[focusIndex]);

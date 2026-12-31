@@ -25,7 +25,7 @@ curl --data-binary @notes.md "http://<TV-IP>:8765/api/doc?name=notes.md"
 
 Append `&place=add` to show the document next to those already open. If the PIN is enabled, add `-H "X-Pin: 1234"`. The response arrives only once the document is on the screen.
 
-Sending a file with the same name again replaces the old one, and the TV stays at the same position. The last 50 documents are kept on the TV.
+Sending a file with the same name again replaces the old one, and the TV stays at the same position. The last 50 documents are kept on the TV; *Delete all documents* in the menu and in the settings removes them.
 
 ## Remote control while reading
 
