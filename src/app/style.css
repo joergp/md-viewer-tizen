@@ -75,7 +75,7 @@ body[data-size="4"] #reader { --size: 52px; }
 }
 /* Up to two lines */
 .columnTitle span { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; word-wrap: break-word; }
-.column.active .columnTitle { background: var(--ink); color: var(--bg); border-color: var(--accent); }
+.column.active .columnTitle { border-color: var(--accent); color: var(--accent); }
 .column.moving .columnTitle { background: var(--accent); color: var(--on-accent); }
 .column.moving .columnTitle::before { content: "\25C0"; margin-right: 20px; font-size: 28px; }
 .column.moving .columnTitle::after { content: "\25B6"; margin-left: 20px; font-size: 28px; }
