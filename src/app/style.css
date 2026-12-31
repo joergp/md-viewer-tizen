@@ -75,7 +75,7 @@ body[data-size="4"] #reader { --size: 52px; }
 }
 /* Up to two lines */
 .columnTitle span { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; word-wrap: break-word; }
-.column.active .columnTitle { border-color: var(--accent); color: var(--accent); }
+.column.active .columnTitle { background: var(--ink); color: var(--bg); border-color: var(--accent); }
 .column.moving .columnTitle { background: var(--accent); color: var(--on-accent); }
 .column.moving .columnTitle::before { content: "\25C0"; margin-right: 20px; font-size: 28px; }
 .column.moving .columnTitle::after { content: "\25B6"; margin-left: 20px; font-size: 28px; }
@@ -100,9 +100,8 @@ body[data-size="4"] #reader { --size: 52px; }
 #reader .content ul, #reader .content ol { padding-left: 1.5em; }
 #reader .content li { margin-bottom: .25em; }
 #reader .content li > ul, #reader .content li > ol { margin: .25em 0 0; }
-#reader .content li.task { list-style: none; margin-left: -1.4em; }
-#reader .content li.task li.task { margin-left: 0; }
-#reader .content li.task .box { display: inline-block; width: 1.4em; color: var(--accent); }
+#reader .content li.task { list-style: none; }
+#reader .content li.task .box { display: inline-block; width: 1.4em; margin-left: -1.4em; color: var(--accent); }
 #reader .content a { color: var(--accent); }
 #reader .content code { font-family: "Roboto Mono", "Noto Sans Mono", Menlo, Consolas, monospace; font-size: .84em; background: var(--code); padding: .1em .35em; border-radius: 6px; }
 #reader .content pre { background: var(--code); border-radius: 12px; padding: .8em 1em; white-space: pre-wrap; line-height: 1.4; }
@@ -137,7 +136,7 @@ body[data-size="4"] #reader { --size: 52px; }
 #reader .column:not(.active) .object.current::before { border-color: var(--soft); }
 /* Include bullets and numbers */
 .guided li.object.current::before { left: -1.7em; }
-.guided li.task.object.current::before { left: -16px; }
+.guided li.task > .own.object.current::before { left: -1.7em; }
 .guided img.object.current { outline: 5px solid var(--accent); outline-offset: 8px; }
 .guided tr.object.current::before { content: none; }
 #reader .content.guided tr.object.current { background: var(--accent); color: var(--on-accent); }
