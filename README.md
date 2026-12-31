@@ -10,7 +10,7 @@ A Tizen app that displays Markdown documents on the TV. The TV itself serves a s
 
 ## Installing with Apps2Samsung
 
-Add `https://github.com/joergp/md-Viewer` in Apps2Samsung under *Settings > Installing > Your sources*, or download `MarkdownViewer.wgt` from the [latest release](https://github.com/joergp/md-Viewer/releases/latest) and install it as a custom WGT file.
+Add `https://github.com/joergp/md-viewer-tizen` in Apps2Samsung under *Settings > Installing > Your sources*, or download `MarkdownViewer.wgt` from the [latest release](https://github.com/joergp/md-viewer-tizen/releases/latest) and install it as a custom WGT file.
 
 The package is unsigned; Apps2Samsung has to sign it during installation. From Tizen 7 on, this requires a Samsung account. The app is intended for TVs from model year 2018 on (Tizen 4.0).
 
