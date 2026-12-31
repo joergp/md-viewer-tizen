@@ -40,10 +40,7 @@ A single document can fill several columns too: a line containing only `<!-- col
 
 For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump from item to item and the current one is clearly marked. With a single document, *Left* and *Right* still turn pages so you can look something up: after ten seconds the view jumps back (also after going to the start or end), or press *Up* or *Down* to continue on the page shown. Turn it on in the menu while reading, in *Settings* or on the web page.
 
-*OK* ticks checkboxes (`- [ ]`). They stay ticked on the TV until the document is sent again. Try it:
-
-- [x] Turn on highlighting
-- [ ] Tick this line with OK
+*OK* ticks checkboxes (`- [ ]`). They stay ticked on the TV until the document is sent again.
 
 ## Editing documents
 
@@ -52,11 +49,3 @@ On the web page, *Documents on the TV* lets you open, change and delete stored d
 ## Who can send and edit?
 
 Normally anyone on the same network. In *Settings* you can turn on a PIN, which is then shown on the start screen.
-
-## Example: colored code
-
-```js
-// Code blocks are colored according to their language
-const minutes = 12;
-console.log(`Baking time: ${minutes} minutes`);
-```

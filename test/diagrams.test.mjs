@@ -15,6 +15,11 @@ test('arrows without spaces are separated', () => {
   assert.deepEqual(body('flowchart LR\nA & B-.->C{{x}}==>D((y))'), ['A & B -.-> C{{x}} ==> D((y))']);
 });
 
+test('labels that follow after the first use are kept', () => {
+  assert.deepEqual(body('flowchart LR\nA --> V\nB --> V{{Markdown Viewer}}\nV:::rot --> B[Ende]'),
+    ['A --> V{{Markdown Viewer}}', 'B[Ende] --> V', 'V:::rot --> B']);
+});
+
 test('state labels are moved to the front', () => {
   assert.deepEqual(body('stateDiagram-v2\n[*]-->a\na : Offen'), ['state "Offen" as a', '[*] --> a']);
 });

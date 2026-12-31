@@ -18,29 +18,30 @@ const ARROW = /^(<?(?:-->|-\.->|==>|---|-\.-|===))(?![-=.>ox])\s*(?:\|([^|"`]*|"
 const TEXT_ARROW = /^(--|-\.|==)\s*([^-=.|<>"`]+?|"[^"`]*")\s*(-->|---|\.->|-\.-|==>|===)(?![-=.>])/;
 const STYLE = /^(\s*(fill|stroke|stroke-width|color)\s*:[^,:;]+,?)+;?$/;
 
-function flowLine(line, ids) {
+/* Nodes become { id, cls } because their label may only follow later; `labels` collects those. */
+function flowLine(line, labels) {
   let rest = line;
   const out = [];
   const node = () => {
     const id = ID.exec(rest);
     if (!id) return false;
     rest = rest.slice(id[0].length);
-    ids.push(id[1]);
-    let text = id[1];
+    const found = { id: id[1], cls: '' };
+    if (!labels.has(id[1])) labels.set(id[1], '');
     for (const { open, close, re } of SHAPES) {
       const m = re.exec(rest);
       if (m) {
         const label = unquote(m[1]);
         // Parentheses are only unambiguous inside square boxes: A["Oven (hot)"]
         if (!label || !plain(label) || (open === '[' ? /^[(/\\]|[[\]{}]/ : /[()[\]{}]/).test(label)) return false;
-        text += open + label + close;
+        labels.set(id[1], open + label + close);
         rest = rest.slice(m[0].length);
         break;
       }
     }
     const cls = /^:::(\w+)/.exec(rest);
-    if (cls) { text += cls[0]; rest = rest.slice(cls[0].length); }
-    out.push(text);
+    if (cls) { found.cls = cls[0]; rest = rest.slice(cls[0].length); }
+    out.push(found);
     rest = rest.trim();
     return true;
   };
@@ -64,13 +65,13 @@ function flowLine(line, ids) {
     rest = rest.slice((a || b)[0].length).trim();
     if (!group()) return null;
   }
-  return out.join(' ');
+  return out;
 }
 
 function flowchart(lines) {
   if (!/^(graph|flowchart)\s+(TD|TB|LR|BT|RL)$/i.test(lines[0])) return null;
   const out = [lines[0]];
-  const ids = [];
+  const labels = new Map();
   const groups = [];
   let depth = 0;
   for (const line of lines.slice(1)) {
@@ -89,13 +90,21 @@ function flowchart(lines) {
       out.push(line);
     } else if (/^class\s+[\w,-]+\s+\w+$/.test(line)) out.push(line);
     else {
-      const flow = flowLine(line, ids);
+      const flow = flowLine(line, labels);
       if (!flow) return null;
       out.push(flow);
     }
   }
   // beautiful-mermaid draws arrows to whole groups as an extra box.
-  return depth || groups.some((g) => ids.indexOf(g) >= 0) ? null : out;
+  if (depth || groups.some((g) => labels.has(g))) return null;
+  // beautiful-mermaid only accepts a label where the node is mentioned first.
+  const named = {};
+  return out.map((line) => (typeof line === 'string' ? line : line.map((part) => {
+    if (typeof part === 'string') return part;
+    const label = named['$' + part.id] ? '' : labels.get(part.id);
+    named['$' + part.id] = true;
+    return part.id + label + part.cls;
+  }).join(' ')));
 }
 
 function state(lines) {

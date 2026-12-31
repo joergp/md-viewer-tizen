@@ -40,10 +40,7 @@ Auch ein einzelnes Dokument kann mehrere Spalten füllen: Eine eigene Zeile mit 
 
 Für Kochrezepte und Anleitungen: Ist *Hervorheben* eingeschaltet, springen *Hoch* und *Runter* von Punkt zu Punkt und der aktuelle ist deutlich markiert. Bei einem einzelnen Dokument blättern *Links* und *Rechts* weiter zum Nachsehen: Nach zehn Sekunden springt die Anzeige zurück (auch nach dem Sprung zum Anfang oder Ende), mit *Hoch* oder *Runter* geht es auf der gezeigten Seite weiter. Einschalten geht im Menü beim Lesen, in den *Einstellungen* und auf der Webseite.
 
-Checkboxen (`- [ ]`) hakt *OK* ab. Der Haken bleibt auf dem TV gespeichert, bis das Dokument neu gesendet wird. Zum Ausprobieren:
-
-- [x] Hervorheben einschalten
-- [ ] Diese Zeile mit OK abhaken
+Checkboxen (`- [ ]`) hakt *OK* ab. Der Haken bleibt auf dem TV gespeichert, bis das Dokument neu gesendet wird.
 
 ## Dokumente bearbeiten
 
@@ -52,11 +49,3 @@ Auf der Webseite unter *Dokumente auf dem TV* lassen sich gespeicherte Dokumente
 ## Wer darf senden und bearbeiten?
 
 Normalerweise jeder im selben Netzwerk. In den *Einstellungen* lässt sich eine PIN einschalten, die dann auf der Startseite steht.
-
-## Beispiel: farbiger Code
-
-```js
-// Codeblöcke werden je nach Sprache eingefärbt
-const minuten = 12;
-console.log(`Backzeit: ${minuten} Minuten`);
-```
