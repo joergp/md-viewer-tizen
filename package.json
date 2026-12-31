@@ -1,6 +1,6 @@
 {
   "name": "md-viewer-tizen",
-  "version": "1.7.1",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "description": "Markdown viewer for Samsung TVs (Tizen)",
