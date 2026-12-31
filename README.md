@@ -6,7 +6,7 @@ A Tizen app that displays Markdown documents on the TV. The TV itself serves a s
 
 ## Installing with Apps2Samsung
 
-Download [`dist/MarkdownViewer.wgt`](dist/MarkdownViewer.wgt) and install it in Apps2Samsung as a custom WGT file.
+Add `https://github.com/joergp/md-Viewer` in Apps2Samsung under *Settings > Installing > Your sources*, or download `MarkdownViewer.wgt` from the [latest release](https://github.com/joergp/md-Viewer/releases/latest) and install it as a custom WGT file.
 
 The package is unsigned; Apps2Samsung has to sign it during installation. From Tizen 7 on, this requires a Samsung account. The app is intended for TVs from model year 2018 on (Tizen 4.0).
 
@@ -96,10 +96,14 @@ npm run build  # creates dist/MarkdownViewer.wgt
 
 - `src/app` is the interface on the TV; `column.js` is one document in the reading view.
 - `src/diagrams` contains two renderers: beautiful-mermaid (fast, in a web worker) for flowcharts and state, sequence, class and ER diagrams, and Mermaid for everything else. `simple.js` decides line by line and hands over to Mermaid when in doubt. Mermaid 11 is deliberate: version 13 uses CSS colour functions that Tizen 6.5 does not know.
-- `design/icon.svg` is the source of `src/app/icon.png`.
+- `design/icon.svg` is the source of `src/app/icon.png`. Apps2Samsung reads the icon from the package and crops it to a square, so keep the symbol in the middle.
 - `src/service` is the Node.js service with the web server and the upload page. It is written in ES5 because older TVs have a very old Node version.
 - `src/service/preview.js` is the editor's preview. It uses the app's renderer and is embedded in the service.
 - The app finds the service at `127.0.0.1`, ports 8765 to 8769, and long-polls for new documents.
-- For an update, increase the version in `package.json`; this is how the app recognises an old service that is still running.
+- For an update, increase the version in `package.json`; this is how the app recognises an old service that is still running. Once the new version is on `main`, `.github/workflows/release.yml` tests it and publishes it as a GitHub release. The Apps2Samsung catalog takes the file from there and expects exactly one file per release.
 
 Background: [Web service](https://docs.stg.tizen.org/application/web/guides/applications/service-app/), [USB storage](https://developer.samsung.com/smarttv/develop/guides/data-handling/handling-usb-storages.html), [TV browser versions](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
+
+## License
+
+[MIT](LICENSE). The licenses of the bundled libraries are in `licenses.txt` inside the package.

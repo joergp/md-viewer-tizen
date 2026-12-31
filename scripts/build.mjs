@@ -1,5 +1,5 @@
 // Builds build/app (unpacked) and dist/MarkdownViewer.wgt (unsigned).
-import { build } from 'esbuild';
+import * as esbuild from 'esbuild';
 import { zipSync } from 'fflate';
 import { parse } from 'acorn';
 import fs from 'node:fs';
@@ -8,6 +8,16 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'build/app');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+// Every bundle notes which npm packages went into it, for the license file.
+const bundled = new Set();
+async function build(options) {
+  const result = await esbuild.build({ ...options, absWorkingDir: root, metafile: true });
+  for (const file of Object.keys(result.metafile.inputs)) {
+    const dir = /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(file);
+    if (dir) bundled.add(dir[0]);
+  }
+  return result;
+}
 const common = {
   bundle: true, minify: true, charset: 'utf8', legalComments: 'inline', logLevel: 'error',
   loader: { '.html': 'text', '.md': 'text' }, define: { __VERSION__: JSON.stringify(version) },
@@ -47,6 +57,15 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/__VERSION__/g, ver
 const config = fs.readFileSync(path.join(root, 'config.xml'), 'utf8').replace('version="0.0.0"', `version="${version}"`);
 fs.writeFileSync(path.join(out, 'config.xml'), config);
 
+const licenses = [...bundled].sort().map((dir) => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, dir, 'package.json'), 'utf8'));
+  const file = fs.readdirSync(path.join(root, dir)).find((f) => /^(licen[sc]e|copying)/i.test(f));
+  const text = file ? fs.readFileSync(path.join(root, dir, file), 'utf8').trim() : `License: ${pkg.license || 'see source'}`;
+  return `${pkg.name} ${pkg.version}\nSource: https://www.npmjs.com/package/${pkg.name}/v/${pkg.version}\n\n${text}\n`;
+});
+const own = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').trim();
+fs.writeFileSync(path.join(out, 'licenses.txt'), [`Markdown Viewer ${version}\n\n${own}\n`, ...licenses].join(`\n${'-'.repeat(72)}\n\n`));
+
 // Set Unix permissions so the files are readable after being unpacked on the TV.
 const entry = (data) => [new Uint8Array(data), { os: 3, attrs: 0o100644 << 16 }];
 function pack(name, files) {
@@ -57,7 +76,7 @@ function pack(name, files) {
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const files = {};
-for (const f of ['config.xml', 'diagrams.js', 'icon.png', 'index.html', 'main.js', 'mermaid.js', 'service/service.js', 'style.css']) {
+for (const f of ['config.xml', 'diagrams.js', 'icon.png', 'index.html', 'licenses.txt', 'main.js', 'mermaid.js', 'service/service.js', 'style.css']) {
   files[f] = entry(fs.readFileSync(path.join(out, f)));
 }
 pack('MarkdownViewer.wgt', files);
