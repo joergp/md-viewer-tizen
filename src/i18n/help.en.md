@@ -43,7 +43,11 @@ For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump fr
 - [x] Turn on highlighting
 - [ ] Tick this line with OK
 
-## Who can send?
+## Editing documents
+
+On the web page, *Documents on the TV* lets you open, change and save stored documents.
+
+## Who can send and edit?
 
 Normally anyone on the same network. In *Settings* you can turn on a PIN, which is then shown on the start screen.
 

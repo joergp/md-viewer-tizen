@@ -27,6 +27,10 @@ Append `&place=add` to show the document next to those already open. If the PIN 
 
 Sending a file with the same name again replaces the old one, and the TV stays at the same position. The last 50 documents are kept on the TV; *Delete all documents* in the menu and in the settings removes them.
 
+### Editing in the browser
+
+The web form lists the documents stored on the TV and edits them. If a document is open on the TV, saving updates it there. Checkboxes ticked on the TV in the meantime are kept; if the document was replaced, the form warns before overwriting. Only the TV's copy changes, not the file on a USB drive or on the web.
+
 ## Remote control while reading
 
 Up and down scroll; pressing one twice quickly goes to the start or end. Left and right or the channel keys turn pages. OK opens the menu with the table of contents, font size, light/dark and highlighting. Back returns to the start screen.
@@ -69,7 +73,7 @@ German and English. The app follows the language of the device; a fixed language
 
 ## Security
 
-- Any device on the same network can send documents. Web pages that someone there has open cannot: requests from foreign origins are rejected.
+- Any device on the same network can send documents, and read and edit the stored ones. Web pages that someone there has open cannot: requests from foreign origins are rejected.
 - A PIN can be enabled in the settings. After five failed attempts a device is locked out for one minute.
 - The web server runs only while the app is in use and shuts down about 100 seconds afterwards at the latest.
 - Transfers on the home network are unencrypted (HTTP).

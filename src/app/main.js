@@ -295,7 +295,9 @@ function placeFor(id, place, count) {
   return place;
 }
 
+/* 'store' only updates columns that are already open, without changing the screen or the active column. */
 function openDoc(d, wanted) {
+  const quiet = wanted === 'store';
   const parts = partsOf(d.text, MAX_COLUMNS);
   const place = placeFor(d.id, wanted, parts.length);
   endMove(true);
@@ -316,12 +318,12 @@ function openDoc(d, wanted) {
       }
     });
   }
-  const stay = place === 'more' || shown.indexOf(current) >= 0;
+  const stay = columns.indexOf(current) >= 0 && (quiet || place === 'more' || shown.indexOf(current) >= 0);
   switchTo(columns.indexOf(stay ? current : shown[0]));
   shown.forEach((c, i) => c.load(d, settings, parts, i));
   alignTitles();
   columns.forEach((c) => c.refit(c.place()));
-  show('reader');
+  if (!quiet || screen === 'reader') show('reader');
 }
 
 function setGuide(on) {
@@ -339,16 +341,56 @@ async function addDoc({ source, name, url, text }, place) {
     id: known ? known.id : Date.now() + '-' + Math.random().toString(36).slice(2, 8),
     source, name: name || '', url: url || '', text, title: titleOf(text, name), time: Date.now(),
   };
-  const count = partsOf(text, MAX_COLUMNS).length;
-  if (place !== 'store' || columnsOf(d.id).length) placeFor(d.id, place, count); // nothing is stored if there is no room
+  return replaceDoc(d, known, place);
+}
+
+/* Stores `d` in place of `known` and shows it according to `place`; the reading position is kept. */
+async function replaceDoc(d, known, place) {
   const open = columnsOf(d.id);
+  // Nothing is stored if there is no room.
+  if (place !== 'store' || open.length) placeFor(d.id, place, partsOf(d.text, MAX_COLUMNS).length);
   open.forEach((c) => c.remember());
   const { position, current, places } = open.length ? open[0].doc : known || {};
   Object.assign(d, { position: position || 0, current: current || 0, places });
   open.forEach((c) => { c.doc = d; }); // closing them must not store the old text again
   await saveDoc(d);
-  if (place !== 'store' || open.length) openDoc(d, place); else refreshLibrary();
+  if (place !== 'store' || open.length) openDoc(d, place);
+  if (screen === 'home') refreshLibrary();
   return d.title;
+}
+
+/* ---------- Editing in the web form ---------- */
+
+/* Changes with the text, so that the form notices when it edits an outdated version. */
+function revision(text) {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0;
+  return text.length + '-' + h;
+}
+
+async function storedDoc(id) {
+  const open = columnsOf(id)[0];
+  const d = open ? open.doc : (await allDocs()).find((x) => x.id === id);
+  if (!d) throw fail('gone');
+  return d;
+}
+
+async function listDocs() {
+  const docs = (await allDocs()).map((d) => ({ id: d.id, title: d.title, time: d.time }));
+  return { title: '', rev: 'list', body: JSON.stringify(docs) };
+}
+
+async function readDoc(id) {
+  const d = await storedDoc(id);
+  return { title: d.title, rev: revision(d.text), body: d.text };
+}
+
+async function editDoc({ doc, rev, text }) {
+  const old = await storedDoc(doc);
+  if (revision(old.text) !== rev) throw fail('changed');
+  const d = Object.assign({}, old, { text, title: titleOf(text, old.name), time: Date.now() });
+  await replaceDoc(d, old, 'store');
+  return readDoc(doc);
 }
 
 async function addFromUrl(url, place) {
@@ -685,6 +727,9 @@ function runReceiver() {
         setGuide(i.value === 'on');
         return '';
       }
+      if (i.type === 'list') return listDocs();
+      if (i.type === 'read') return readDoc(i.doc);
+      if (i.type === 'edit') return editDoc(i);
       const title = await (i.type === 'url' ? addFromUrl(i.url, i.place)
         : addDoc({ source: 'phone', name: i.name, text: i.text }, i.place));
       await told; // the web form asks for the new state as soon as it gets its answer

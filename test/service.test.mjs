@@ -81,6 +81,20 @@ test('the wanted place is passed on, anything unknown is dropped', async () => {
   await Promise.all(sent);
 });
 
+test('stored documents can be read and edited through the app', async () => {
+  const last = (await poll(0)).items.slice(-1)[0].id;
+  const reading = fetch(base + '/api/doc?id=abc').then((r) => r.json());
+  let { items } = await poll(last);
+  assert.deepEqual(items.map(({ type, doc }) => ({ type, doc })), [{ type: 'read', doc: 'abc' }]);
+  await fetch(`${base}/api/local/result?id=${items[0].id}&title=T&rev=1-2`, { method: 'POST', body: '# Größe\n' });
+  assert.deepEqual(await reading, { ok: true, shown: true, title: 'T', rev: '1-2', body: '# Größe\n' });
+  const editing = post('/api/edit?id=abc&rev=1-2', '# Neu').then((r) => r.json());
+  ({ items } = await poll(items[0].id));
+  assert.deepEqual(items, [{ type: 'edit', doc: 'abc', rev: '1-2', text: '# Neu', id: items[0].id }]);
+  await result(items[0].id, { error: 'changed' });
+  assert.equal((await editing).error, 'changed');
+});
+
 test('links: only http and https', async () => {
   assert.equal((await post('/api/url', 'file:///etc/passwd')).status, 400);
 });
@@ -111,6 +125,7 @@ test('PIN enabled: a wrong one is rejected and locked out after five attempts', 
   await fetch(base + '/api/local/config?pin=1&theme=light&columns=2&adding=1');
   assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, pinRequired: true, theme: 'light', guide: false, columns: 2, adding: true });
   assert.equal((await post('/api/setting', 'theme=bunt')).status, 401);
+  assert.equal((await fetch(base + '/api/docs')).status, 401);
   assert.equal((await post('/api/setting', 'theme=bunt', { 'X-Pin': info.pin })).status, 400);
   for (let i = 0; i < 5; i++) assert.equal((await post('/api/doc', 'x', { 'X-Pin': '0000' })).status, 401);
   assert.equal((await post('/api/doc', 'x', { 'X-Pin': info.pin })).status, 429);

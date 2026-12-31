@@ -47,6 +47,16 @@
   .msg.good { color:var(--accent); border-color:var(--accent); }
   .msg.bad { color:var(--bad); border-color:var(--bad); }
   #guideTitle { margin-top:20px; }
+  #storedList { list-style:none; margin:0; padding:0; }
+  #storedList button { display:block; width:100%; margin:0 0 8px; padding:9px 12px; text-align:left; background:var(--bg); color:var(--ink); border:1px solid var(--line); overflow-wrap:anywhere; }
+  #storedList small { display:block; font-size:14px; font-weight:400; color:var(--soft); }
+  /* While editing, only the editor is shown. */
+  #editor, .editing section { display:none; }
+  .editing #editor, .editing #pinbox { display:block; }
+  .editing { max-width:960px; }
+  #edit { min-height:60vh; }
+  .row { display:flex; flex-wrap:wrap; }
+  .row button { margin-right:12px; }
   .hint { margin:0 0 12px; color:var(--soft); font-size:15px; }
   footer { color:var(--soft); font-size:15px; }
   @media (min-width:700px) and (hover:hover) and (pointer:fine) {
@@ -88,6 +98,20 @@
     <label for="url" data-t="web.url"></label>
     <input id="url" type="url" inputmode="url" autocapitalize="off" placeholder="https://github.com/…/README.md">
     <button id="sendUrl" data-t="web.sendUrl"></button>
+  </section>
+  <section id="stored">
+    <h2 data-t="web.stored"></h2>
+    <p class="hint" data-t="web.storedHint"></p>
+    <ul id="storedList"></ul>
+    <button id="showStored" class="plain" data-t="web.showStored"></button>
+  </section>
+  <section id="editor">
+    <label for="edit" id="editTitle"></label>
+    <textarea id="edit" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="save" data-t="web.save"></button>
+      <button id="closeEditor" class="plain" data-t="web.close"></button>
+    </div>
   </section>
   <section id="look">
     <h2 id="lookTitle" data-t="web.look"></h2>
@@ -170,35 +194,48 @@
     if (el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: 'center' });
   }
 
+  function hush(section) {
+    var el = section.querySelector('.msg');
+    if (el) section.removeChild(el);
+  }
+
+  /* Resolves with the answer; anything that went wrong has an `error`. */
+  function ask(method, path, body) {
+    return new Promise(function (resolve) {
+      var x = new XMLHttpRequest();
+      x.open(method, path);
+      x.setRequestHeader('X-Pin', $('pin').value.trim());
+      if (body !== undefined) x.setRequestHeader('Content-Type', 'text/plain; charset=utf-8');
+      x.onload = function () {
+        var r = {};
+        try { r = JSON.parse(x.responseText); } catch (e) {}
+        if (x.status !== 200 || !r.ok) r = { error: r.error || 'failed', detail: r.error ? r.detail : x.status };
+        if (x.status === 401) { $('pinbox').hidden = false; $('pin').focus(); }
+        resolve(r);
+      };
+      x.onerror = function () { resolve({ error: 'unreachable' }); };
+      x.send(body);
+    });
+  }
+
+  function problem(r) {
+    return r.error === 'unreachable' ? t('web.unreachable') : t('error.' + r.error, r.detail);
+  }
+
   function post(path, body, section, name) {
     var buttons = section.querySelectorAll('button');
     function busy(on) { Array.prototype.forEach.call(buttons, function (b) { b.disabled = on; }); }
     say(section, (name ? name + ': ' : '') + t('web.sending'));
     busy(true);
-    return new Promise(function (resolve) {
-      var x = new XMLHttpRequest();
-      x.open('POST', path);
-      x.setRequestHeader('X-Pin', $('pin').value.trim());
-      x.setRequestHeader('Content-Type', 'text/plain; charset=utf-8');
-      x.onload = function () {
-        busy(false);
-        var r = {};
-        try { r = JSON.parse(x.responseText); } catch (e) {}
-        if (x.status === 200 && r.ok) {
-          if (!r.shown) say(section, t('web.waiting'));
-          else say(section, r.title ? t('web.sent', r.title) : t('web.changed'), 'good');
-          return resolve(r);
-        }
-        if (x.status === 401) { $('pinbox').hidden = false; $('pin').focus(); }
-        say(section, (name ? name + ': ' : '') + (r.error ? t('error.' + r.error, r.detail) : t('error.failed', x.status)), 'bad');
-        resolve(null);
-      };
-      x.onerror = function () {
-        busy(false);
-        say(section, t('web.unreachable'), 'bad');
-        resolve(null);
-      };
-      x.send(body);
+    return ask('POST', path, body).then(function (r) {
+      busy(false);
+      if (r.error) {
+        say(section, (name ? name + ': ' : '') + problem(r), 'bad');
+        return null;
+      }
+      if (!r.shown) say(section, t('web.waiting'));
+      else say(section, r.title ? t('web.sent', r.title) : t('web.changed'), 'good');
+      return r;
     });
   }
 
@@ -280,14 +317,110 @@
     if (setting) post('/api/setting', setting, $('look')).then(function (ok) { if (ok) mark(setting); });
   };
 
+  /* ---------- Editing documents stored on the TV ---------- */
+
+  var mergeTicks = __MERGE__;
+  var editing = null; // { id, rev, base }
+
+  function showStored() {
+    say($('stored'), t('web.loading'));
+    return ask('GET', '/api/docs').then(function (r) {
+      if (r.error) return say($('stored'), problem(r), 'bad');
+      var docs = JSON.parse(r.body);
+      $('storedList').textContent = '';
+      docs.forEach(function (d) {
+        var li = document.createElement('li');
+        var b = document.createElement('button');
+        var when = document.createElement('small');
+        b.textContent = d.title;
+        when.textContent = new Date(d.time).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        b.appendChild(when);
+        b.onclick = function () { openEditor(d.id); };
+        li.appendChild(b);
+        $('storedList').appendChild(li);
+      });
+      $('showStored').textContent = t('web.refresh');
+      if (docs.length) hush($('stored'));
+      else say($('stored'), t('web.noneStored'));
+    });
+  }
+
+  function openEditor(id) {
+    say($('stored'), t('web.loading'));
+    ask('GET', '/api/doc?id=' + encodeURIComponent(id)).then(function (r) {
+      if (r.error) return say($('stored'), problem(r), 'bad');
+      $('edit').value = r.body;
+      editing = { id: id, rev: r.rev, base: r.body, clean: $('edit').value };
+      $('editTitle').textContent = r.title;
+      hush($('stored'));
+      hush($('editor'));
+      document.querySelector('main').className = 'editing';
+      window.scrollTo(0, 0);
+    });
+  }
+
+  function save(again) {
+    var mine = $('edit').value;
+    say($('editor'), t('web.saving'));
+    $('save').disabled = true;
+    ask('POST', '/api/edit?id=' + encodeURIComponent(editing.id) + '&rev=' + encodeURIComponent(editing.rev), mine).then(function (r) {
+      $('save').disabled = false;
+      if (r.error === 'changed' && again < 3) return catchUp(again);
+      if (r.error) return say($('editor'), problem(r), 'bad');
+      if (!r.shown) return say($('editor'), t('web.waiting'));
+      editing.rev = r.rev;
+      editing.base = r.body;
+      editing.clean = mine;
+      $('editTitle').textContent = r.title;
+      say($('editor'), t('web.saved'), 'good');
+    });
+  }
+
+  /* The document changed on the TV meanwhile. Ticked checkboxes are taken over; for anything else the person decides. */
+  function catchUp(again) {
+    $('save').disabled = true;
+    ask('GET', '/api/doc?id=' + encodeURIComponent(editing.id)).then(function (r) {
+      $('save').disabled = false;
+      if (r.error) return say($('editor'), problem(r), 'bad');
+      var merged = mergeTicks(editing.base, r.body, $('edit').value);
+      editing.rev = r.rev;
+      editing.base = r.body;
+      if (merged === null) return say($('editor'), t('web.conflict'), 'bad');
+      if (merged !== $('edit').value) {
+        var at = $('edit').selectionStart;
+        var top = $('edit').scrollTop;
+        $('edit').value = merged;
+        $('edit').setSelectionRange(at, at);
+        $('edit').scrollTop = top;
+      }
+      save(again + 1);
+    });
+  }
+
+  function unsaved() { return !!editing && $('edit').value !== editing.clean; }
+
+  $('showStored').onclick = showStored;
+  $('save').onclick = function () { save(0); };
+  $('closeEditor').onclick = function () {
+    if (unsaved() && !window.confirm(t('web.discard'))) return;
+    editing = null;
+    document.querySelector('main').className = '';
+    showStored();
+    $('stored').scrollIntoView();
+  };
+  window.addEventListener('beforeunload', function (e) {
+    if (unsaved()) { e.preventDefault(); e.returnValue = ''; }
+  });
+
   function addFiles(list) {
     files = files.concat(Array.prototype.slice.call(list));
     drawDocs();
   }
   $('file').onchange = function () { addFiles(this.files); this.value = ''; };
-  document.addEventListener('dragover', function (e) { e.preventDefault(); $('docs').className = 'drag'; });
+  document.addEventListener('dragover', function (e) { if (editing) return; e.preventDefault(); $('docs').className = 'drag'; });
   document.addEventListener('dragleave', function () { $('docs').className = ''; });
   document.addEventListener('drop', function (e) {
+    if (editing) return;
     e.preventDefault(); $('docs').className = '';
     if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
   });

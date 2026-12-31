@@ -1,7 +1,7 @@
 /*
  * Background service on the TV: a small HTTP server.
  *  - /            web page for phone/PC (paste text, send a file, send a link)
- *  - /api/*       accepts documents, optionally with a PIN
+ *  - /api/*       accepts documents and lets the page edit stored ones, optionally with a PIN
  *  - /api/local/* only for the app itself (loopback)
  *
  * Deliberately written in ES5: older TVs ship a very old Node version.
@@ -14,6 +14,7 @@ var os = require('os');
 var urlLib = require('url');
 var languages = require('../i18n/languages.js');
 var uploadTemplate = require('./upload.html');
+var mergeTicks = require('./merge.js');
 
 var APP = 'md-viewer';
 var VERSION = __VERSION__;
@@ -53,7 +54,8 @@ var uploadPage = (function () {
     });
   });
   var json = JSON.stringify(texts).replace(/</g, '\\u003c');
-  return uploadTemplate.replace('__TEXTS__', function () { return json; });
+  return uploadTemplate.replace('__TEXTS__', function () { return json; })
+    .replace('__MERGE__', function () { return mergeTicks.toString(); });
 })();
 
 function send(res, status, body, headers) {
@@ -148,11 +150,11 @@ function flushWaiting() {
 }
 
 /* Responds only once the app reports what it did with the delivery. */
-function push(item, res) {
+function push(item, res, late) {
   item.id = nextId++;
   queue.push(item);
   if (queue.length > MAX_QUEUE) queue.shift();
-  var timer = setTimeout(function () { settle(item.id, { ok: true, shown: false }); }, CONFIRM_MS);
+  var timer = setTimeout(function () { settle(item.id, late || { ok: true, shown: false }); }, CONFIRM_MS);
   pending[item.id] = function (result) {
     clearTimeout(timer);
     send(res, 200, result);
@@ -244,10 +246,16 @@ function handleLocal(req, res, path, query) {
     return undefined;
   }
   if (path === '/api/local/result') {
-    settle(Number(query.id), query.error
-      ? { ok: false, error: String(query.error), detail: String(query.detail || '') }
-      : { ok: true, shown: true, title: String(query.title || '') });
-    return send(res, 200, { ok: true }, headers);
+    // Documents and lists come as the body because they are too long for the address.
+    return readBody(req, function (err, body) {
+      var result = query.error
+        ? { ok: false, error: String(query.error), detail: String(query.detail || '') }
+        : { ok: true, shown: true, title: String(query.title || '') };
+      if (query.rev) { result.rev = String(query.rev); result.body = body; }
+      if (err) result = { ok: false, error: err.message === 'too large' ? 'tooLarge' : 'failed', detail: err.message };
+      settle(Number(query.id), result);
+      send(res, 200, { ok: true }, headers);
+    });
   }
   if (path === '/api/local/config') {
     pinRequired = query.pin === '1';
@@ -284,7 +292,8 @@ function handle(req, res) {
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
     });
   }
-  if (req.method !== 'POST' || (path !== '/api/doc' && path !== '/api/url' && path !== '/api/setting')) {
+  var reading = req.method === 'GET' && (path === '/api/docs' || path === '/api/doc');
+  if (!reading && (req.method !== 'POST' || !/^\/api\/(doc|url|setting|edit)$/.test(path))) {
     return send(res, 404, { error: 'failed', detail: path });
   }
 
@@ -300,11 +309,18 @@ function handle(req, res) {
     if (denied) return send(res, 401, { error: 'pin' });
     if (err && err.message === 'too large') return send(res, 413, { error: 'tooLarge' });
     if (err) return undefined;
+    if (reading) {
+      var wanted = path === '/api/docs' ? { type: 'list' } : { type: 'read', doc: String(parsed.query.id || '') };
+      return push(wanted, res, { ok: false, error: 'noAnswer' });
+    }
     if (!text.trim()) return send(res, 400, { error: 'empty' });
     if (path === '/api/setting') {
       var setting = /^(?:theme=(?:dark|light)|guide=(?:on|off))$/.test(text) && text.split('=');
       if (!setting) return send(res, 400, { error: 'failed', detail: text.slice(0, 40) });
       return push({ type: 'setting', name: setting[0], value: setting[1] }, res);
+    }
+    if (path === '/api/edit') {
+      return push({ type: 'edit', doc: String(parsed.query.id || ''), rev: String(parsed.query.rev || ''), text: text }, res);
     }
     if (path === '/api/url') {
       var link = text.trim();
