@@ -23,7 +23,6 @@
   button::after { content:""; position:absolute; top:-2px; right:0; bottom:-2px; left:0; }
   .pair button::after { top:-3px; bottom:-3px; }
   .plain { background:var(--bg); color:var(--ink); border:1px solid var(--line); }
-  textarea + textarea { margin-top:12px; min-height:140px; }
   button:disabled { opacity:.5; }
   :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   button:focus { z-index:1; }
@@ -57,18 +56,26 @@
   /* While editing, only the editor is shown. */
   #editor, .editing section { display:none; }
   .editing #editor, .editing #pinbox { display:block; }
-  #views { margin-bottom:12px; }
-  #edit, #preview { height:62vh; }
-  #preview { padding:12px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
-  @media (max-width:999.9px) { #panes.text #preview, #panes.preview #edit { display:none; } }
-  .plainOnly #views { display:none; }
+  /* Text and preview: next to each other on wide screens, otherwise one at a time. */
+  .views { margin-bottom:12px; }
+  .entry + .entry { margin-top:16px; }
+  .preview { min-height:220px; max-height:62vh; padding:12px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .preview.blank::before { content:attr(data-label); color:var(--soft); }
+  #editor textarea, #editor .preview { height:62vh; }
+  .plainOnly .views { display:none; }
+  @media (max-width:999.9px) { .panes.text .side, .panes.preview-only textarea { display:none; } }
   @media (min-width:1000px) {
+    main { max-width:1100px; }
     .editing { max-width:1500px; }
-    #views { display:none; }
-    #panes { display:flex; }
-    #edit, #preview { flex:1 1 0; min-width:0; height:70vh; }
-    #preview { margin-left:16px; }
-    .plainOnly #preview { display:none; }
+    .views { display:none; }
+    .panes { display:flex; }
+    .panes textarea, .side { flex:1 1 50%; min-width:0; }
+    .panes textarea { height:320px; }
+    #editor textarea { height:70vh; }
+    /* Out of the flow, so that the text field alone sets the height, also when it is resized. */
+    .side { position:relative; margin-left:16px; }
+    .side .preview, #editor .preview { position:absolute; top:0; right:0; bottom:0; left:0; height:auto; min-height:0; max-height:none; }
+    .plainOnly .side { display:none; }
   }
   .row { display:flex; flex-wrap:wrap; }
   .row button { margin-right:12px; }
@@ -103,7 +110,16 @@
     <label for="file" class="button plain" data-t="web.file"></label>
     <div id="texts">
       <label for="text" data-t="web.text"></label>
-      <textarea id="text" spellcheck="false"></textarea>
+      <div class="entry">
+        <div class="pair views" role="group">
+          <button data-view="text" aria-pressed="true" data-t="web.viewText"></button>
+          <button data-view="preview-only" aria-pressed="false" data-t="web.viewPreview"></button>
+        </div>
+        <div class="panes text">
+          <textarea id="text" spellcheck="false"></textarea>
+          <div class="side"><div class="preview blank"></div></div>
+        </div>
+      </div>
     </div>
     <button id="moreText" class="plain" data-t="web.moreText"></button>
     <label id="besideBox" hidden><input id="beside" type="checkbox" checked><span data-t="web.beside"></span></label>
@@ -122,13 +138,13 @@
   </section>
   <section id="editor">
     <label for="edit" id="editTitle"></label>
-    <div class="pair" id="views" role="group">
+    <div class="pair views" role="group">
       <button data-view="text" aria-pressed="true" data-t="web.viewText"></button>
-      <button data-view="preview" aria-pressed="false" data-t="web.viewPreview"></button>
+      <button data-view="preview-only" aria-pressed="false" data-t="web.viewPreview"></button>
     </div>
-    <div id="panes" class="text">
+    <div class="panes text">
       <textarea id="edit" spellcheck="false"></textarea>
-      <div id="preview"></div>
+      <div class="side"><div class="preview blank"></div></div>
     </div>
     <div class="row">
       <button id="save" data-t="web.save"></button>
@@ -165,10 +181,12 @@
   document.title = t('web.title');
   Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = t(el.getAttribute('data-t')); });
   $('text').placeholder = t('web.textPlaceholder');
+  Array.prototype.forEach.call(document.querySelectorAll('.preview'), function (el) { el.setAttribute('data-label', t('web.viewPreview')); });
 
   var MAX = 4;
   var place = '';
   var files = [];
+  var version = '';
 
   var m = /k=(\d{4})/.exec(location.hash);
   if (m) $('pin').value = m[1];
@@ -283,6 +301,80 @@
     $('besideBox').hidden = files.length + filledTexts().length < 2;
   }
 
+  /* ---------- Preview next to a text field ---------- */
+
+  var previewScript = null;
+
+  /* Loaded when first needed; without it, the text fields still work. */
+  function loadPreview() {
+    previewScript = previewScript || new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = '/preview.js?' + version;
+      s.onload = function () { if (window.createPreview) resolve(window.createPreview); else reject(); };
+      s.onerror = reject;
+      document.body.appendChild(s);
+    });
+    return previewScript;
+  }
+
+  /* Connects a text field with its preview; `box` contains .views and .panes. */
+  function withPreview(box) {
+    var edit = box.querySelector('textarea');
+    var host = box.querySelector('.preview');
+    var draw = null;
+    var timer = 0;
+    var scrolled = 0;
+    var url;
+
+    function update() {
+      clearTimeout(timer);
+      if (!draw && !edit.value.trim()) return;
+      loadPreview().then(function (create) {
+        draw = draw || create(host, lang);
+        draw(edit.value, url, MAX);
+        host.classList.toggle('blank', !edit.value.trim());
+        follow();
+      }).catch(function () {
+        show('text');
+        document.body.className = 'plainOnly';
+      });
+    }
+    // The preview roughly follows the text.
+    function follow() { host.scrollTop = scrolled * (host.scrollHeight - host.clientHeight); }
+    function show(name) {
+      box.querySelector('.panes').className = 'panes ' + name;
+      Array.prototype.forEach.call(box.querySelectorAll('[data-view]'), function (b) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === name));
+      });
+    }
+    box.querySelector('.views').onclick = function (e) {
+      var name = e.target.getAttribute('data-view');
+      if (!name) return;
+      show(name);
+      update();
+    };
+    edit.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(update, 300);
+    });
+    edit.addEventListener('scroll', function () {
+      var room = edit.scrollHeight - edit.clientHeight;
+      if (!edit.clientHeight) return; // hidden behind the preview
+      scrolled = room > 0 ? edit.scrollTop / room : 0;
+      follow();
+    });
+    return {
+      update: update,
+      set: function (text, address) {
+        edit.value = text;
+        url = address;
+        show('text');
+        edit.scrollTop = scrolled = 0;
+        update();
+      },
+    };
+  }
+
   /* Sends the documents one after the other. Side by side, they replace what is open or join it together;
      otherwise only the first one is opened and the rest is stored on the TV. */
   function sendDocs() {
@@ -311,7 +403,7 @@
       if (titles.length === docs.length) {
         say(section, t('web.sent', titles.join(t('web.join'))), 'good');
         files = [];
-        filledTexts().forEach(function (el) { el.value = ''; });
+        entries.forEach(function (e) { e.set(''); });
         $('beside').checked = true;
         drawDocs();
       }
@@ -321,14 +413,17 @@
 
   $('send').onclick = sendDocs;
   $('texts').oninput = drawDocs;
+  var blankEntry = $('texts').querySelector('.entry').cloneNode(true);
+  var entries = [withPreview($('texts').querySelector('.entry'))];
   $('moreText').onclick = function () {
-    var el = $('text').cloneNode(false);
+    var box = blankEntry.cloneNode(true);
+    var el = box.querySelector('textarea');
     el.removeAttribute('id');
-    el.value = '';
     el.setAttribute('aria-label', t('web.text') + ' ' + $('texts').children.length);
-    $('texts').appendChild(el);
+    $('texts').appendChild(box);
+    entries.push(withPreview(box));
     el.focus();
-    this.hidden = $('texts').querySelectorAll('textarea').length >= MAX;
+    this.hidden = entries.length >= MAX;
   };
   $('sendUrl').onclick = function () { post('/api/url?place=' + place, $('url').value, this.parentNode).then(refresh); };
   $('place').onclick = function (e) {
@@ -343,59 +438,9 @@
   /* ---------- Editing documents stored on the TV ---------- */
 
   var mergeTicks = __MERGE__;
-  var editing = null; // { id, rev, base, clean, url }
-  var version = '';
-  var drawPreview = null;
-  var previewTimer = 0;
+  var editing = null; // { id, rev, base, clean }
+  var editor = withPreview($('editor'));
   var TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
-
-  /* Loaded with the first document; without it, the editor still works. */
-  function loadPreview() {
-    if (drawPreview) return updatePreview();
-    var s = document.createElement('script');
-    s.src = '/preview.js?' + version;
-    s.onload = function () {
-      if (drawPreview || !window.createPreview) return;
-      try { drawPreview = window.createPreview($('preview'), lang); } catch (e) { return s.onerror(); }
-      updatePreview();
-    };
-    s.onerror = function () { showView('text'); $('editor').className = 'plainOnly'; };
-    document.body.appendChild(s);
-  }
-
-  function updatePreview() {
-    clearTimeout(previewTimer);
-    if (!drawPreview || !editing) return;
-    drawPreview($('edit').value, editing.url, MAX);
-    follow();
-  }
-
-  function showView(name) {
-    $('panes').className = name;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (b) {
-      b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === name));
-    });
-  }
-
-  $('views').onclick = function (e) {
-    var name = e.target.getAttribute('data-view');
-    if (!name) return;
-    showView(name);
-    updatePreview();
-  };
-  $('edit').oninput = function () {
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(updatePreview, 300);
-  };
-  // The preview roughly follows the text.
-  var scrolled = 0;
-  function follow() { $('preview').scrollTop = scrolled * ($('preview').scrollHeight - $('preview').clientHeight); }
-  $('edit').onscroll = function () {
-    var room = this.scrollHeight - this.clientHeight;
-    if (!this.clientHeight) return; // hidden behind the preview
-    scrolled = room > 0 ? this.scrollTop / room : 0;
-    follow();
-  };
 
   function removeStored(d) {
     if (!window.confirm(t('web.deleteAsk', d.title))) return;
@@ -444,15 +489,13 @@
     ask('GET', '/api/doc?id=' + encodeURIComponent(d.id)).then(function (r) {
       if (r.error) return say($('stored'), problem(r), 'bad');
       $('edit').value = r.body;
-      editing = { id: d.id, url: d.url, rev: r.rev, base: r.body, clean: $('edit').value };
+      editing = { id: d.id, rev: r.rev, base: r.body, clean: $('edit').value };
       $('editTitle').textContent = r.title;
       hush($('stored'));
       hush($('editor'));
       document.querySelector('main').className = 'editing';
       window.scrollTo(0, 0);
-      showView('text');
-      $('edit').scrollTop = scrolled = 0;
-      loadPreview();
+      editor.set(r.body, d.url);
     });
   }
 
@@ -489,7 +532,7 @@
         $('edit').value = merged;
         $('edit').setSelectionRange(at, at);
         $('edit').scrollTop = top;
-        updatePreview();
+        editor.update();
       }
       save(again + 1);
     });

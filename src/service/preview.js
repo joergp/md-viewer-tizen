@@ -1,4 +1,4 @@
-/* Preview in the web form's editor, with the same renderer as on the TV. Bundled separately and served as /preview.js. */
+/* Preview next to the web form's text fields, with the same renderer as on the TV. Bundled separately and served as /preview.js. */
 import { partsOf, render } from '../app/markdown.js';
 import { t, useLanguage } from '../app/i18n.js';
 import css from './preview.css';
