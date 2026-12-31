@@ -4,19 +4,12 @@
       <stop offset="0" stop-color="#12a08a"/>
       <stop offset="1" stop-color="#07323f"/>
     </linearGradient>
-    <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="138" y1="0" x2="354" y2="0">
-      <stop offset="0" stop-color="#ffd45e"/>
-      <stop offset="1" stop-color="#ff9f43"/>
-    </linearGradient>
   </defs>
   <rect width="512" height="423" fill="url(#bg)"/>
-  <g stroke-linecap="round" stroke-width="38" fill="none">
-    <g stroke="#fff">
-      <path d="M233 92 203 331"/>
-      <path d="M329 92 299 331"/>
-      <path d="M158 164H374"/>
-    </g>
-    <path d="M138 259H354" stroke="#0a4750" stroke-width="58"/>
-    <path d="M138 259H354" stroke="url(#line)" stroke-width="40"/>
+  <g stroke="#fff" stroke-linecap="round" stroke-width="38" fill="none">
+    <path d="M223 92 193 331"/>
+    <path d="M319 92 289 331"/>
+    <path d="M154 164H370"/>
+    <path d="M142 259H358"/>
   </g>
 </svg>
