@@ -24,6 +24,7 @@ flowchart LR
 | Links, Rechts | Seitenweise blättern, bei mehreren Dokumenten die Spalte wechseln |
 | Kanal hoch, runter | Seitenweise blättern |
 | OK | Menü mit Inhalt, Schriftgröße und Farben |
+| OK auf einer Checkbox | Abhaken (nur beim Hervorheben), gedrückt halten öffnet das Menü |
 | Zurück | Zur Startseite |
 
 ## Mehrere Dokumente nebeneinander
@@ -33,6 +34,11 @@ Bis zu vier Dokumente passen nebeneinander. Im Menü holt *Markdown-Dokument hin
 ## Hervorheben
 
 Für Kochrezepte und Anleitungen: Ist *Hervorheben* eingeschaltet, springen *Hoch* und *Runter* von Punkt zu Punkt und der aktuelle ist deutlich markiert. Bei einem einzelnen Dokument blättern *Links* und *Rechts* weiter zum Nachsehen: Nach zehn Sekunden springt die Anzeige zurück, mit *Hoch* oder *Runter* geht es auf der gezeigten Seite weiter. Einschalten geht im Menü beim Lesen, in den *Einstellungen* und auf der Webseite.
+
+Checkboxen (`- [ ]`) hakt *OK* ab. Der Haken bleibt auf dem TV gespeichert, bis das Dokument neu gesendet wird. Zum Ausprobieren:
+
+- [x] Hervorheben einschalten
+- [ ] Diese Zeile mit OK abhaken
 
 ## Wer darf senden?
 

@@ -39,9 +39,13 @@ Up to four documents can be open at once, each in its own column with its own sc
 - **Add Markdown Document** in the menu opens the document selection. Whatever is chosen there or sent from the phone meanwhile becomes a new column.
 - **Move** carries the column left or right, **Close** removes it; the document stays in the list.
 
+The column title is the `#` heading at the start of the document, which is then left out of the text, or else the file name without its extension.
+
 ## Highlighting
 
 For recipes and instructions: up and down jump from item to item (heading, paragraph, list item, table row, image, code block, diagram). The current item is highlighted and the rest is dimmed. With a single document, left and right turn pages as usual; after ten seconds the view jumps back to the highlight, while up or down moves the highlight onto the page being shown. It can be switched on in the menu while reading, in the settings and in the web form.
+
+OK ticks the highlighted checkbox (`- [ ]`); holding OK opens the menu. Ticks are stored in the TV's copy of the document and are lost when it is sent again.
 
 ## Languages
 

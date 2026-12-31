@@ -2,6 +2,7 @@
 import { render } from './markdown.js';
 import { drawDiagrams } from './diagrams.js';
 import { objectsIn } from './guide.js';
+import { toggleTask } from './tasks.js';
 
 const BROWSE_MS = 10000;
 
@@ -17,12 +18,16 @@ export class Column {
   constructor(parent, busy) {
     this.busy = busy;
     this.el = div('column', parent, 'section');
-    this.title = div('columnTitle', this.el);
-    this.scroll = div('scroll', this.el);
+    this.titleBar = div('columnTitle', this.el);
+    this.title = div('', this.titleBar, 'span');
+    const view = div('view', this.el);
+    this.scroll = div('scroll', view);
     this.content = div('content', this.scroll, 'article');
-    this.bar = div('progressBar', div('progress', this.el));
+    this.bar = div('progressBar', div('progress', view));
     this.doc = null;
     this.headings = [];
+    this.titled = false;
+    this.lead = null; // the # heading at the start of the document, if any
     this.objects = [];
     this.current = 0;
     this.target = 0;
@@ -34,14 +39,23 @@ export class Column {
   load(doc, settings) {
     this.stopBrowsing();
     this.doc = doc;
-    this.title.textContent = doc.name || doc.title;
     this.headings = render(doc.text, this.content, doc.url);
+    const first = this.content.firstElementChild;
+    this.lead = first && first.tagName === 'H1' && first.textContent.trim() ? first : null;
+    this.title.textContent = this.lead ? this.lead.textContent.trim() : doc.name.replace(/(.)\.[a-z]\w{0,9}$/i, '$1') || doc.title;
+    this.showTitle(this.titled);
     this.fitTables();
     // Diagrams change the height; keep returning to the saved position until somebody scrolls.
     this.restore = () => this.scrollTo((doc.position || 0) * this.maxScroll(), true);
     this.restore();
     this.setGuide(settings.guide, doc.current || 0);
     this.draw(settings).then(() => { if (this.doc === doc) this.restore = null; });
+  }
+
+  /* With a title above the column, the same heading is not repeated in the text. */
+  showTitle(on) {
+    this.titled = on;
+    if (this.lead) this.lead.classList.toggle('lifted', on);
   }
 
   async draw(settings) {
@@ -110,7 +124,7 @@ export class Column {
   jump(el) {
     this.restore = null;
     const index = this.objects.indexOf(el);
-    if (index >= 0) this.select(index); else this.scrollTo(this.boxOf(el).top + this.scroll.scrollTop - 48);
+    if (el === this.lead && this.titled) { this.stopBrowsing(); this.scrollTo(0); } else if (index >= 0) this.select(index); else this.scrollTo(this.boxOf(el).top + this.scroll.scrollTop - 48);
   }
 
   /* ---------- Changes of width or text size ---------- */
@@ -127,7 +141,7 @@ export class Column {
     this.fitTables();
     if (this.objects.length && !this.browsing) this.select(this.current, true);
     else if (this.restore) this.restore();
-    else if (place) {
+    else if (place && place.el.offsetHeight) {
       const { top, height } = this.boxOf(place.el);
       this.scrollTo(this.scroll.scrollTop + top + place.part * height - place.gap, true);
     } else this.scrollTo(0, true);
@@ -162,7 +176,8 @@ export class Column {
 
   mark(index) {
     if (this.objects[this.current]) this.objects[this.current].classList.remove('current');
-    this.current = Math.max(0, Math.min(this.objects.length - 1, index));
+    const first = this.lead && this.titled ? 1 : 0; // not the heading that moved into the title
+    this.current = Math.min(this.objects.length - 1, Math.max(first, index));
     this.objects[this.current].classList.add('current');
   }
 
@@ -190,6 +205,24 @@ export class Column {
       else this.select(this.current);
     };
     this.browsing = setTimeout(back, BROWSE_MS);
+  }
+
+  /* ---------- Checkboxes ---------- */
+
+  /* The list item with a checkbox that is highlighted, if any */
+  task() {
+    if (!this.objects.length || this.browsing) return null;
+    const li = this.objects[this.current].closest('li');
+    return li && li.classList.contains('task') ? li : null;
+  }
+
+  /* Switches the checkbox on screen and in the text; false if the text has none there. */
+  toggle(li) {
+    const result = toggleTask(this.doc.text, Number(li.getAttribute('data-line')));
+    if (!result) return false;
+    this.doc.text = result.text;
+    li.querySelector('.box').textContent = result.done ? '\u2611' : '\u2610';
+    return true;
   }
 
   /* Position once the current scrolling has finished */

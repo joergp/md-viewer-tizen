@@ -167,6 +167,28 @@ function screenSaver(allowed) {
 /* ---------- Reading: up to four documents side by side ---------- */
 
 const columnOf = (id) => columns.find((c) => c.doc.id === id);
+/* Switches a checkbox and stores it with the document. */
+function toggle(column, li) {
+  if (!column.toggle(li)) return false;
+  save(column);
+  return true;
+}
+
+/* OK switches the highlighted checkbox, otherwise it opens the menu. Holding OK always opens the menu. */
+let pressed = null;
+function pressOk(repeat) {
+  if (!repeat) {
+    const column = columns[active];
+    const li = column.task();
+    pressed = li && toggle(column, li) ? { column, li, since: Date.now() } : null;
+    if (!pressed) openMenu();
+  } else if (pressed && Date.now() - pressed.since > 600) {
+    toggle(pressed.column, pressed.li); // it was not meant
+    pressed = null;
+    openMenu();
+  }
+}
+
 const covered = () => !ui.menu.hidden || screen !== 'reader';
 const here = () => (adding() ? 'add' : '');
 
@@ -176,8 +198,17 @@ function arrange(change) {
   change();
   active = Math.max(0, Math.min(columns.length - 1, active));
   ui.reader.setAttribute('data-columns', columns.length);
+  columns.forEach((c) => c.showTitle(columns.length > 1));
   drawColumns();
+  alignTitles();
   before.forEach(({ c, place }) => { if (columns.indexOf(c) >= 0) c.refit(place); });
+}
+
+/* All titles get the height of the tallest one. */
+function alignTitles() {
+  columns.forEach((c) => { c.titleBar.style.height = ''; });
+  const height = Math.max(0, ...columns.map((c) => c.titleBar.offsetHeight));
+  columns.forEach((c) => { c.titleBar.style.height = height + 'px'; });
 }
 
 function drawColumns() {
@@ -258,6 +289,8 @@ function openDoc(d, wanted) {
     });
   }
   column.load(d, settings);
+  alignTitles();
+  columns.forEach((c) => c.refit(c.place()));
   show('reader');
 }
 
@@ -284,7 +317,7 @@ async function addDoc({ source, name, url, text }, place) {
   d.current = old ? old.current : 0;
   if (open) open.doc = d; // closing it must not store the old text again
   await saveDoc(d);
-  if (open && place === 'store') open.load(d, settings);
+  if (open && place === 'store') { open.load(d, settings); alignTitles(); }
   else if (place === 'store') refreshLibrary();
   else openDoc(d, place);
   return d.title;
@@ -480,7 +513,7 @@ document.addEventListener('keydown', (e) => {
       [KEY.UP]: unlessMoving(() => column.go(-1)), [KEY.DOWN]: unlessMoving(() => column.go(1)),
       [KEY.LEFT]: sideways(-1), [KEY.RIGHT]: sideways(1),
       [KEY.CH_UP]: pageUp, [KEY.CH_DOWN]: pageDown, [KEY.PAGE_UP]: pageUp, [KEY.PAGE_DOWN]: pageDown,
-      [KEY.OK]: () => { if (e.repeat) return; if (moving) endMove(true); else openMenu(); },
+      [KEY.OK]: () => { if (!moving) pressOk(e.repeat); else if (!e.repeat) endMove(true); },
     };
     if (actions[key]) { e.preventDefault(); actions[key](); }
     return;
@@ -498,6 +531,8 @@ ui.reader.addEventListener('click', (e) => {
   const column = columns.find((c) => c.el.contains(e.target));
   if (!column) return;
   const a = e.target.closest('a');
+  const box = !a && e.target.closest('.box');
+  if (box) toggle(column, box.closest('li'));
   if (!a) return;
   e.preventDefault();
   let id = (a.getAttribute('href') || '').replace(/^#/, '');

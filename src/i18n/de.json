@@ -43,7 +43,7 @@
   "menu.dark": "Dunkler Hintergrund",
   "menu.guideOn": "Hervorheben einschalten",
   "menu.guideOff": "Hervorheben ausschalten",
-  "menu.guideHint": "Hoch und Runter gehen Punkt für Punkt",
+  "menu.guideHint": "Hoch und Runter gehen Punkt für Punkt, OK hakt Checkboxen ab",
   "menu.reload": "Neu laden",
   "menu.delete": "Vom TV löschen",
   "menu.pinOn": "PIN beim Senden einschalten",

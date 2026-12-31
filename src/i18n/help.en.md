@@ -24,6 +24,7 @@ flowchart LR
 | Left, Right | Page back and forward, or switch columns when several documents are open |
 | Channel up, down | Page back and forward |
 | OK | Menu with contents, text size and colors |
+| OK on a checkbox | Tick it (only while highlighting); hold to open the menu |
 | Back | To the start screen |
 
 ## Several documents side by side
@@ -33,6 +34,11 @@ Up to four documents fit side by side. In the menu, *Add Markdown Document* brin
 ## Highlighting
 
 For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump from item to item and the current one is clearly marked. With a single document, *Left* and *Right* still turn pages so you can look something up: after ten seconds the view jumps back, or press *Up* or *Down* to continue on the page shown. Turn it on in the menu while reading, in *Settings* or on the web page.
+
+*OK* ticks checkboxes (`- [ ]`). They stay ticked on the TV until the document is sent again. Try it:
+
+- [x] Turn on highlighting
+- [ ] Tick this line with OK
 
 ## Who can send?
 

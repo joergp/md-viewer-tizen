@@ -43,7 +43,7 @@
   "menu.dark": "Dark background",
   "menu.guideOn": "Turn highlighting on",
   "menu.guideOff": "Turn highlighting off",
-  "menu.guideHint": "Up and Down move item by item",
+  "menu.guideHint": "Up and Down move item by item, OK ticks checkboxes",
   "menu.reload": "Reload",
   "menu.delete": "Delete from TV",
   "menu.pinOn": "Require a PIN for sending",

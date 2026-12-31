@@ -22,6 +22,12 @@ md.renderer.rules.th_open = md.renderer.rules.td_open = (tokens, i, options, env
   return self.renderToken(tokens, i, options);
 };
 
+// Remember the source line so that checkboxes can be switched in the text.
+md.renderer.rules.list_item_open = (tokens, i, options, env, self) => {
+  tokens[i].attrSet('data-line', String(env.firstLine + tokens[i].map[0]));
+  return self.renderToken(tokens, i, options);
+};
+
 function splitFrontMatter(text) {
   const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(text);
   if (!m || !/^[\w-]+[ \t]*:/m.test(m[1])) return { body: text, title: '' };
@@ -58,7 +64,9 @@ function resolveUrl(src, base) {
 
 /* Writes the document to `target` and returns the headings for the table of contents. */
 export function render(text, target, base) {
-  const html = md.render(splitFrontMatter(text).body);
+  const { body } = splitFrontMatter(text);
+  const firstLine = text.slice(0, text.length - body.length).split(/\r\n?|\n/).length - 1;
+  const html = md.render(body, { firstLine });
   const clean = DOMPurify.isSupported
     ? DOMPurify.sanitize(html, {
         RETURN_DOM_FRAGMENT: true,
