@@ -262,6 +262,19 @@ function closeColumns(list) {
   return tellService();
 }
 
+async function deleteDoc(id) {
+  const open = columnsOf(id);
+  const everything = open.length === columns.length;
+  endMove(true);
+  if (open.length) {
+    closeColumns(open);
+    if (screen === 'reader') show('reader'); // a menu may belong to a column that is gone
+  }
+  await removeDoc(id);
+  if (screen !== 'home') return;
+  if (open.length && everything) await showHome(); else await refreshLibrary();
+}
+
 /* Left and right carry the column along until OK keeps the order or Back restores it. */
 function startMove() {
   moving = columns.slice();
@@ -376,7 +389,7 @@ async function storedDoc(id) {
 }
 
 async function listDocs() {
-  const docs = (await allDocs()).map((d) => ({ id: d.id, title: d.title, time: d.time }));
+  const docs = (await allDocs()).map((d) => ({ id: d.id, title: d.title, time: d.time, url: d.source === 'url' ? d.url : '' }));
   return { title: '', rev: 'list', body: JSON.stringify(docs) };
 }
 
@@ -457,9 +470,7 @@ function drawMenu(focusIndex) {
   if (doc.id !== 'example') {
     actions.push(item(t('menu.delete'), '', async () => {
       closeMenu();
-      closeColumns(columnsOf(doc.id));
-      await removeDoc(doc.id);
-      if (screen === 'home') showHome();
+      await deleteDoc(doc.id);
     }));
   }
   actions.push(deleteAllItem(() => { openMenu(); focus(ui.menuActions.lastChild); }));
@@ -730,6 +741,12 @@ function runReceiver() {
       if (i.type === 'list') return listDocs();
       if (i.type === 'read') return readDoc(i.doc);
       if (i.type === 'edit') return editDoc(i);
+      if (i.type === 'delete') {
+        const { id, title } = await storedDoc(i.doc);
+        await deleteDoc(id);
+        await told;
+        return title;
+      }
       const title = await (i.type === 'url' ? addFromUrl(i.url, i.place)
         : addDoc({ source: 'phone', name: i.name, text: i.text }, i.place));
       await told; // the web form asks for the new state as soon as it gets its answer

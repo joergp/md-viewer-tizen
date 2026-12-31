@@ -18,6 +18,7 @@ var mergeTicks = require('./merge.js');
 
 var APP = 'md-viewer';
 var VERSION = __VERSION__;
+var PREVIEW = __PREVIEW__;
 var PORTS = [8765, 8766, 8767, 8768, 8769];
 var MAX_BYTES = 5 * 1024 * 1024;
 var MAX_QUEUE = 20;
@@ -289,11 +290,15 @@ function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/') {
     return send(res, 200, uploadPage, {
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src http: https: data:"
     });
   }
+  if (req.method === 'GET' && path === '/preview.js') {
+    // The page asks for it with the version in the address.
+    return send(res, 200, PREVIEW, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=604800' });
+  }
   var reading = req.method === 'GET' && (path === '/api/docs' || path === '/api/doc');
-  if (!reading && (req.method !== 'POST' || !/^\/api\/(doc|url|setting|edit)$/.test(path))) {
+  if (!reading && (req.method !== 'POST' || !/^\/api\/(doc|url|setting|edit|delete)$/.test(path))) {
     return send(res, 404, { error: 'failed', detail: path });
   }
 
@@ -319,6 +324,7 @@ function handle(req, res) {
       if (!setting) return send(res, 400, { error: 'failed', detail: text.slice(0, 40) });
       return push({ type: 'setting', name: setting[0], value: setting[1] }, res);
     }
+    if (path === '/api/delete') return push({ type: 'delete', doc: text.trim() }, res);
     if (path === '/api/edit') {
       return push({ type: 'edit', doc: String(parsed.query.id || ''), rev: String(parsed.query.rev || ''), text: text }, res);
     }

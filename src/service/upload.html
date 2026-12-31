@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Markdown Viewer</title>
 <style>
-  :root { color-scheme:light; --bg:#f5f4f0; --card:#fff; --ink:#1d2226; --soft:#59636b; --line:#d5d3cb; --accent:#0b6b5e; --on:#fff; --bad:#a8261b; --onbad:#fff; }
-  :root.dark { color-scheme:dark; --bg:#14181b; --card:#1e2428; --ink:#eceae4; --soft:#a4adb3; --line:#384147; --accent:#6fd0bf; --on:#0d1a18; --bad:#ff9d92; --onbad:#2a0b08; }
+  :root { color-scheme:light; --bg:#f5f4f0; --card:#fff; --ink:#1d2226; --soft:#59636b; --line:#d5d3cb; --accent:#0b6b5e; --on:#fff; --bad:#a8261b; --onbad:#fff; --kw:#9b2463; --str:#3f6212; --num:#8a4b08; --fn:#1c5a94; }
+  :root.dark { color-scheme:dark; --bg:#14181b; --card:#1e2428; --ink:#eceae4; --soft:#a4adb3; --line:#384147; --accent:#6fd0bf; --on:#0d1a18; --bad:#ff9d92; --onbad:#2a0b08; --kw:#e6a5c4; --str:#b5d59a; --num:#edc07f; --fn:#8fc4ee; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   main { max-width:640px; margin:0 auto; padding:24px 16px 48px; }
@@ -48,13 +48,28 @@
   .msg.bad { color:var(--bad); border-color:var(--bad); }
   #guideTitle { margin-top:20px; }
   #storedList { list-style:none; margin:0; padding:0; }
-  #storedList button { display:block; width:100%; margin:0 0 8px; padding:9px 12px; text-align:left; background:var(--bg); color:var(--ink); border:1px solid var(--line); overflow-wrap:anywhere; }
+  #storedList li { display:flex; align-items:stretch; margin:0 0 8px; }
+  #storedList .open { flex:1; min-width:0; margin:0; padding:9px 12px; text-align:left; background:var(--bg); color:var(--ink); border:1px solid var(--line); overflow-wrap:anywhere; }
+  #storedList .trash { flex:none; width:48px; margin:0 0 0 8px; padding:0; background:none; color:var(--soft); border:1px solid var(--line); }
+  #storedList .trash:hover, #storedList .trash:focus { color:var(--bad); border-color:var(--bad); }
+  .trash svg { display:block; margin:0 auto; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
   #storedList small { display:block; font-size:14px; font-weight:400; color:var(--soft); }
   /* While editing, only the editor is shown. */
   #editor, .editing section { display:none; }
   .editing #editor, .editing #pinbox { display:block; }
-  .editing { max-width:960px; }
-  #edit { min-height:60vh; }
+  #views { margin-bottom:12px; }
+  #edit, #preview { height:62vh; }
+  #preview { padding:12px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  @media (max-width:999.9px) { #panes.text #preview, #panes.preview #edit { display:none; } }
+  .plainOnly #views { display:none; }
+  @media (min-width:1000px) {
+    .editing { max-width:1500px; }
+    #views { display:none; }
+    #panes { display:flex; }
+    #edit, #preview { flex:1 1 0; min-width:0; height:70vh; }
+    #preview { margin-left:16px; }
+    .plainOnly #preview { display:none; }
+  }
   .row { display:flex; flex-wrap:wrap; }
   .row button { margin-right:12px; }
   .hint { margin:0 0 12px; color:var(--soft); font-size:15px; }
@@ -107,7 +122,14 @@
   </section>
   <section id="editor">
     <label for="edit" id="editTitle"></label>
-    <textarea id="edit" spellcheck="false"></textarea>
+    <div class="pair" id="views" role="group">
+      <button data-view="text" aria-pressed="true" data-t="web.viewText"></button>
+      <button data-view="preview" aria-pressed="false" data-t="web.viewPreview"></button>
+    </div>
+    <div id="panes" class="text">
+      <textarea id="edit" spellcheck="false"></textarea>
+      <div id="preview"></div>
+    </div>
     <div class="row">
       <button id="save" data-t="web.save"></button>
       <button id="closeEditor" class="plain" data-t="web.close"></button>
@@ -168,6 +190,7 @@
       var s = JSON.parse(x.responseText);
       mark('theme=' + s.theme);
       mark('guide=' + (s.guide ? 'on' : 'off'));
+      version = s.version;
       $('version').textContent = 'Markdown Viewer ' + s.version;
       $('place').hidden = !s.columns || s.adding;
       if (s.adding) mark('place=add');
@@ -320,7 +343,70 @@
   /* ---------- Editing documents stored on the TV ---------- */
 
   var mergeTicks = __MERGE__;
-  var editing = null; // { id, rev, base }
+  var editing = null; // { id, rev, base, clean, url }
+  var version = '';
+  var drawPreview = null;
+  var previewTimer = 0;
+  var TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+  /* Loaded with the first document; without it, the editor still works. */
+  function loadPreview() {
+    if (drawPreview) return updatePreview();
+    var s = document.createElement('script');
+    s.src = '/preview.js?' + version;
+    s.onload = function () {
+      if (drawPreview || !window.createPreview) return;
+      try { drawPreview = window.createPreview($('preview'), lang); } catch (e) { return s.onerror(); }
+      updatePreview();
+    };
+    s.onerror = function () { showView('text'); $('editor').className = 'plainOnly'; };
+    document.body.appendChild(s);
+  }
+
+  function updatePreview() {
+    clearTimeout(previewTimer);
+    if (!drawPreview || !editing) return;
+    drawPreview($('edit').value, editing.url, MAX);
+    follow();
+  }
+
+  function showView(name) {
+    $('panes').className = name;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === name));
+    });
+  }
+
+  $('views').onclick = function (e) {
+    var name = e.target.getAttribute('data-view');
+    if (!name) return;
+    showView(name);
+    updatePreview();
+  };
+  $('edit').oninput = function () {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(updatePreview, 300);
+  };
+  // The preview roughly follows the text.
+  var scrolled = 0;
+  function follow() { $('preview').scrollTop = scrolled * ($('preview').scrollHeight - $('preview').clientHeight); }
+  $('edit').onscroll = function () {
+    var room = this.scrollHeight - this.clientHeight;
+    if (!this.clientHeight) return; // hidden behind the preview
+    scrolled = room > 0 ? this.scrollTop / room : 0;
+    follow();
+  };
+
+  function removeStored(d) {
+    if (!window.confirm(t('web.deleteAsk', d.title))) return;
+    say($('stored'), t('web.deleting'));
+    ask('POST', '/api/delete', d.id).then(function (r) {
+      if (r.error && r.error !== 'gone') return say($('stored'), problem(r), 'bad');
+      if (!r.error && !r.shown) return say($('stored'), t('web.waiting'));
+      showStored().then(function () { say($('stored'), t('web.deleted', d.title), 'good'); });
+      refresh();
+    });
+  }
 
   function showStored() {
     say($('stored'), t('web.loading'));
@@ -335,8 +421,16 @@
         b.textContent = d.title;
         when.textContent = new Date(d.time).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         b.appendChild(when);
-        b.onclick = function () { openEditor(d.id); };
+        b.className = 'open';
+        b.onclick = function () { openEditor(d); };
         li.appendChild(b);
+        var trash = document.createElement('button');
+        trash.className = 'trash';
+        trash.innerHTML = TRASH;
+        trash.title = t('web.delete');
+        trash.setAttribute('aria-label', t('web.delete') + ': ' + d.title);
+        trash.onclick = function () { removeStored(d); };
+        li.appendChild(trash);
         $('storedList').appendChild(li);
       });
       $('showStored').textContent = t('web.refresh');
@@ -345,17 +439,20 @@
     });
   }
 
-  function openEditor(id) {
+  function openEditor(d) {
     say($('stored'), t('web.loading'));
-    ask('GET', '/api/doc?id=' + encodeURIComponent(id)).then(function (r) {
+    ask('GET', '/api/doc?id=' + encodeURIComponent(d.id)).then(function (r) {
       if (r.error) return say($('stored'), problem(r), 'bad');
       $('edit').value = r.body;
-      editing = { id: id, rev: r.rev, base: r.body, clean: $('edit').value };
+      editing = { id: d.id, url: d.url, rev: r.rev, base: r.body, clean: $('edit').value };
       $('editTitle').textContent = r.title;
       hush($('stored'));
       hush($('editor'));
       document.querySelector('main').className = 'editing';
       window.scrollTo(0, 0);
+      showView('text');
+      $('edit').scrollTop = scrolled = 0;
+      loadPreview();
     });
   }
 
@@ -392,6 +489,7 @@
         $('edit').value = merged;
         $('edit').setSelectionRange(at, at);
         $('edit').scrollTop = top;
+        updatePreview();
       }
       save(again + 1);
     });

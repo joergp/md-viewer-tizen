@@ -45,7 +45,7 @@ Checkboxen (`- [ ]`) hakt *OK* ab. Der Haken bleibt auf dem TV gespeichert, bis 
 
 ## Dokumente bearbeiten
 
-Auf der Webseite unter *Dokumente auf dem TV* lassen sich gespeicherte Dokumente öffnen, ändern und speichern.
+Auf der Webseite unter *Dokumente auf dem TV* lassen sich gespeicherte Dokumente öffnen, ändern und löschen.
 
 ## Wer darf senden und bearbeiten?
 

@@ -45,7 +45,7 @@ For recipes and instructions: when *Highlighting* is on, *Up* and *Down* jump fr
 
 ## Editing documents
 
-On the web page, *Documents on the TV* lets you open, change and save stored documents.
+On the web page, *Documents on the TV* lets you open, change and delete stored documents.
 
 ## Who can send and edit?
 

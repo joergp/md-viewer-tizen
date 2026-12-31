@@ -36,7 +36,9 @@ const worker = await build({ ...common, entryPoints: [path.join(root, 'src/diagr
 fs.writeFileSync(path.join(out, 'diagrams.js'), 'window.diagramSource=' + JSON.stringify(worker.outputFiles[0].text) + ';');
 // Mermaid needs a newer browser anyway (from about model year 2020); older ones show the source.
 await build({ ...common, entryPoints: [path.join(root, 'src/diagrams/mermaid.js')], outfile: path.join(out, 'mermaid.js'), format: 'iife', target: 'chrome69' });
-await build({ ...common, entryPoints: [path.join(root, 'src/service/service.js')], outfile: path.join(out, 'service/service.js'), platform: 'node', format: 'cjs', target: 'node4' });
+// The web form's preview travels inside the service, which has no reliable access to files of the app.
+const preview = await build({ ...common, entryPoints: [path.join(root, 'src/service/preview.js')], write: false, format: 'iife', target: 'es2018', loader: { ...common.loader, '.css': 'text' } });
+await build({ ...common, define: { ...common.define, __PREVIEW__: JSON.stringify(preview.outputFiles[0].text) }, entryPoints: [path.join(root, 'src/service/service.js')], outfile: path.join(out, 'service/service.js'), platform: 'node', format: 'cjs', target: 'node4' });
 parse(fs.readFileSync(path.join(out, 'main.js'), 'utf8'), { ecmaVersion: 2017 });
 parse(fs.readFileSync(path.join(out, 'service/service.js'), 'utf8'), { ecmaVersion: 5 });
 for (const f of ['index.html', 'style.css', 'icon.png']) fs.copyFileSync(path.join(root, 'src/app', f), path.join(out, f));

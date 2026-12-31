@@ -29,7 +29,7 @@ Sending a file with the same name again replaces the old one, and the TV stays a
 
 ### Editing in the browser
 
-The web form lists the documents stored on the TV and edits them. If a document is open on the TV, saving updates it there. Checkboxes ticked on the TV in the meantime are kept; if the document was replaced, the form warns before overwriting. Only the TV's copy changes, not the file on a USB drive or on the web.
+The web form lists the documents stored on the TV, edits them with a live preview (diagrams appear as source there) and deletes them. If a document is open on the TV, saving updates it there. Checkboxes ticked on the TV in the meantime are kept; if the document was replaced, the form warns before overwriting. Only the TV's copy changes, not the file on a USB drive or on the web.
 
 ## Remote control while reading
 
@@ -73,7 +73,7 @@ German and English. The app follows the language of the device; a fixed language
 
 ## Security
 
-- Any device on the same network can send documents, and read and edit the stored ones. Web pages that someone there has open cannot: requests from foreign origins are rejected.
+- Any device on the same network can send documents, and read, edit and delete the stored ones. Web pages that someone there has open cannot: requests from foreign origins are rejected.
 - A PIN can be enabled in the settings. After five failed attempts a device is locked out for one minute.
 - The web server runs only while the app is in use and shuts down about 100 seconds afterwards at the latest.
 - Transfers on the home network are unencrypted (HTTP).
@@ -98,6 +98,7 @@ npm run build  # creates dist/MarkdownViewer.wgt
 - `src/diagrams` contains two renderers: beautiful-mermaid (fast, in a web worker) for flowcharts and state, sequence, class and ER diagrams, and Mermaid for everything else. `simple.js` decides line by line and hands over to Mermaid when in doubt. Mermaid 11 is deliberate: version 13 uses CSS colour functions that Tizen 6.5 does not know.
 - `design/icon.svg` is the source of `src/app/icon.png`.
 - `src/service` is the Node.js service with the web server and the upload page. It is written in ES5 because older TVs have a very old Node version.
+- `src/service/preview.js` is the editor's preview. It uses the app's renderer and is embedded in the service.
 - The app finds the service at `127.0.0.1`, ports 8765 to 8769, and long-polls for new documents.
 - For an update, increase the version in `package.json`; this is how the app recognises an old service that is still running.
 

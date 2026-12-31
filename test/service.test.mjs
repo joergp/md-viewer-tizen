@@ -95,6 +95,12 @@ test('stored documents can be read and edited through the app', async () => {
   assert.equal((await editing).error, 'changed');
 });
 
+test('the preview script is served', async () => {
+  const r = await fetch(base + '/preview.js?1');
+  assert.match(r.headers.get('content-type'), /javascript/);
+  assert.match(await r.text(), /createPreview/);
+});
+
 test('links: only http and https', async () => {
   assert.equal((await post('/api/url', 'file:///etc/passwd')).status, 400);
 });
