@@ -57,13 +57,28 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/__VERSION__/g, ver
 const config = fs.readFileSync(path.join(root, 'config.xml'), 'utf8').replace('version="0.0.0"', `version="${version}"`);
 fs.writeFileSync(path.join(out, 'config.xml'), config);
 
+const own = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').trim();
+const mit = own.slice(own.indexOf('Permission is hereby granted'));
+// Packages without a license file: take the notice from where the authors put it.
+const notices = {
+  fastdom: (dir) => fs.readFileSync(path.join(dir, 'README.md'), 'utf8').split('## License')[1].trim(),
+  'qrcode-generator': (dir) => /^\/\/-+\n([\s\S]*?)\n\/\/-+\n/.exec(fs.readFileSync(path.join(dir, 'dist/qrcode.mjs'), 'utf8'))[1]
+    .replace(/^\/\/ ?/gm, '').trim() + '\n\n' + mit,
+};
+// The EPL asks to say where the source code is available.
+const sources = {
+  elkjs: (v) => `The source code of elkjs is available under the Eclipse Public License 2.0 at
+https://github.com/kieler/elkjs (version ${v}); it is generated from the Eclipse Layout Kernel,
+https://www.eclipse.org/elk/. This app contains it unmodified except for minification.\n\n`,
+};
 const licenses = [...bundled].sort().map((dir) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, dir, 'package.json'), 'utf8'));
   const file = fs.readdirSync(path.join(root, dir)).find((f) => /^(licen[sc]e|copying)/i.test(f));
-  const text = file ? fs.readFileSync(path.join(root, dir, file), 'utf8').trim() : `License: ${pkg.license || 'see source'}`;
-  return `${pkg.name} ${pkg.version}\nSource: https://www.npmjs.com/package/${pkg.name}/v/${pkg.version}\n\n${text}\n`;
+  const text = file ? fs.readFileSync(path.join(root, dir, file), 'utf8').trim() : notices[pkg.name] && notices[pkg.name](path.join(root, dir));
+  if (!text || (!file && !/copyright \(c\)/i.test(text))) throw new Error(`No license text for ${pkg.name}: add it to notices`);
+  const source = sources[pkg.name] ? sources[pkg.name](pkg.version) : '';
+  return `${pkg.name} ${pkg.version}\nSource: https://www.npmjs.com/package/${pkg.name}/v/${pkg.version}\n\n${source}${text}\n`;
 });
-const own = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').trim();
 fs.writeFileSync(path.join(out, 'licenses.txt'), [`Markdown Viewer ${version}\n\n${own}\n`, ...licenses].join(`\n${'-'.repeat(72)}\n\n`));
 
 // Set Unix permissions so the files are readable after being unpacked on the TV.
