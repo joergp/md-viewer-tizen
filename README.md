@@ -1,6 +1,6 @@
 # Markdown Viewer for Samsung TV
 
-A Tizen app that displays Markdown documents on the TV. The TV itself serves a small web page on the home network where you can paste text, upload a file or send a link.
+A Tizen app that displays recipes and other Markdown documents on the TV, including Mermaid diagrams and up to four documents side by side. The TV itself serves a small web page on the home network where you can paste text, upload a file or send a link.
 
 ![Start screen on the TV](docs/start.png)
 
