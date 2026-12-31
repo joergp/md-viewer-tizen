@@ -55,7 +55,7 @@ A line containing only `<!-- column -->` starts a new column. Other Markdown vie
 1. Fry the rice
 ```
 
-The document stays one entry in the list and opens with all its columns. Markers in code blocks do not count, empty sections are skipped, and anything after the fourth section stays in the fourth column. See [`demo/5-spalten.md`](demo/5-spalten.md).
+The document stays one entry in the list (named by `title:` in the front matter, or else its first heading), marked with a column symbol, and opens with all its columns. Markers in code blocks do not count, empty sections are skipped, and anything after the fourth section stays in the fourth column. See [`demo/5-spalten.md`](demo/5-spalten.md).
 
 ## Highlighting
 

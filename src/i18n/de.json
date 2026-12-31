@@ -11,6 +11,7 @@
   "home.help": "Hilfe",
   "home.docs": "Dokumente",
   "home.empty": "Noch keine Dokumente. Scanne den QR-Code, um das erste zu senden.",
+  "home.columns": "{0} Spalten",
   "source.phone": "Gesendet",
   "source.usb": "USB",
   "source.url": "Web",

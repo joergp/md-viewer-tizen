@@ -30,6 +30,12 @@ button, .item {
 .list { overflow: hidden; position: relative; }
 .item .name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item .meta { display: block; font-size: 24px; color: var(--soft); }
+/* Symbol for documents with several columns */
+.hasSplit { position: relative; padding-right: 150px; }
+.split { position: absolute; right: 28px; top: 50%; height: 44px; margin-top: -22px; display: flex; border: 3px solid currentColor; border-radius: 6px; color: var(--accent); }
+.split i { width: 18px; border-left: 3px solid currentColor; }
+.split i:first-child { border-left: 0; }
+.focus .split { color: inherit; }
 .empty { color: var(--soft); margin: 8px 0; }
 
 /* Start */

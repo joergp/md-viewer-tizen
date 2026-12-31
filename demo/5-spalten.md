@@ -1,3 +1,7 @@
+---
+title: Spaghetti-Abend
+---
+
 # Einkaufen
 
 - [ ] 500 g Spaghetti

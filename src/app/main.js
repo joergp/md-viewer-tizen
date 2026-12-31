@@ -134,6 +134,21 @@ function describe(d) {
   return from + ' · ' + when;
 }
 
+/* Documents that open in several columns carry a symbol with that many columns. */
+function docItem(d, action) {
+  const el = item(d.title, describe(d), action);
+  const count = partsOf(d.text, MAX_COLUMNS).length;
+  if (count > 1) {
+    const symbol = document.createElement('span');
+    symbol.className = 'split';
+    symbol.setAttribute('aria-label', t('home.columns', count));
+    for (let i = 0; i < count; i++) symbol.appendChild(document.createElement('i'));
+    el.classList.add('hasSplit');
+    el.appendChild(symbol);
+  }
+  return el;
+}
+
 async function refreshLibrary() {
   const index = focused ? Array.from(ui.docs.children).indexOf(focused) : -1;
   const docs = (await allDocs()).filter((d) => {
@@ -141,7 +156,7 @@ async function refreshLibrary() {
     return !open.length || open.length < open[0].parts;
   });
   const choose = (d) => { try { openDoc(d, here()); } catch (e) { toast(failure(e)); } };
-  fill(ui.docs, docs.map((d) => item(d.title, describe(d), () => choose(d))), t('home.empty'));
+  fill(ui.docs, docs.map((d) => docItem(d, () => choose(d))), t('home.empty'));
   if (index >= 0 && screen === 'home') focus(ui.docs.querySelectorAll('.f')[index] || ui.openUrl);
 }
 
