@@ -1,7 +1,8 @@
 import qrcode from 'qrcode-generator';
 import { partsOf, titleOf } from './markdown.js';
-import { allDocs, saveDoc, removeDoc, removeAllDocs, loadSettings, saveSettings } from './store.js';
-import { receive, loadUrl, configure } from './receiver.js';
+import { allDocs, saveDoc, removeDoc, removeAllDocs, loadSettings, saveSettings, loadView, saveView } from './store.js';
+import { receive, loadUrl, configure, ping } from './receiver.js';
+import { checkNetwork, tvIp } from './network.js';
 import { prepareDiagrams } from './diagrams.js';
 import { Column } from './column.js';
 import * as usb from './usb.js';
@@ -136,8 +137,10 @@ function describe(d) {
 
 /* Documents that open in several columns carry a symbol with that many columns. */
 function docItem(d, action) {
-  const el = item(d.title, describe(d), action);
-  const count = partsOf(d.text, MAX_COLUMNS).length;
+  return withSymbol(item(d.title, describe(d), action), partsOf(d.text, MAX_COLUMNS).length);
+}
+
+function withSymbol(el, count) {
   if (count > 1) {
     const symbol = document.createElement('span');
     symbol.className = 'split';
@@ -150,14 +153,18 @@ function docItem(d, action) {
 }
 
 async function refreshLibrary() {
+  const all = await allDocs();
   const index = focused ? Array.from(ui.docs.children).indexOf(focused) : -1;
-  const docs = (await allDocs()).filter((d) => {
+  const onResume = ui.resume.contains(focused);
+  drawResume(all);
+  const docs = all.filter((d) => {
     const open = columnsOf(d.id);
     return !open.length || open.length < open[0].parts;
   });
   const choose = (d) => { try { openDoc(d, here()); } catch (e) { toast(failure(e)); } };
   fill(ui.docs, docs.map((d) => docItem(d, () => choose(d))), t('home.empty'));
   if (index >= 0 && screen === 'home') focus(ui.docs.querySelectorAll('.f')[index] || ui.openUrl);
+  if (onResume && screen === 'home' && ui.menu.hidden) focus(ui.resume.firstChild || ui.docs.querySelector('.f') || ui.openUrl);
 }
 
 async function showHome() {
@@ -166,12 +173,51 @@ async function showHome() {
   ui.sendHint.textContent = t(columns.length ? 'add.lead' : 'send.lead');
   show('home');
   await refreshLibrary();
-  const first = ui.docs.querySelector('.f');
+  const first = ui.resume.firstChild || ui.docs.querySelector('.f');
   if (first && screen === 'home') focus(first);
 }
 
+/* ---------- Back to the documents that were open last ---------- */
+
+function rememberView() {
+  const kept = columns.filter((c) => c.doc && c.doc.id !== 'example');
+  if (!kept.length || columns.some((c) => !c.doc)) return;
+  saveView({ columns: kept.map((c) => ({ id: c.doc.id, part: c.part })), active: Math.max(0, kept.indexOf(columns[active])) });
+}
+
+/* What is left of the last view; documents may have been deleted or changed since. */
+function lastView(docs) {
+  const view = loadView();
+  if (!view || columns.length) return [];
+  const parts = {};
+  return view.columns.map(({ id, part }, i) => {
+    const doc = docs.find((d) => d.id === id);
+    if (doc && !parts[id]) parts[id] = partsOf(doc.text, MAX_COLUMNS);
+    return { doc, part, parts: parts[id], active: i === view.active };
+  }).filter((v) => v.doc && v.part < v.parts.length);
+}
+
+function drawResume(docs) {
+  const view = lastView(docs);
+  ui.resume.textContent = '';
+  if (!view.length) return;
+  const titles = view.map((v) => v.doc).filter((d, i, list) => list.indexOf(d) === i).map((d) => d.title);
+  ui.resume.appendChild(withSymbol(item(t('home.resume'), titles.join(' · '), resume), view.length));
+}
+
+async function resume() {
+  const view = lastView(await allDocs());
+  if (!view.length || screen !== 'home') return;
+  arrange(() => columns.push(...view.map(() => new Column(ui.reader, covered))));
+  view.forEach((v, i) => columns[i].load(v.doc, settings, v.parts, v.part));
+  switchTo(view.findIndex((v) => v.active));
+  alignTitles();
+  columns.forEach((c) => c.refit(c.place()));
+  show('reader');
+}
+
 function goHome() {
-  arrange(() => columns.splice(0).forEach(close));
+  arrange(() => closeAll(columns.splice(0)));
   return showHome();
 }
 
@@ -238,6 +284,7 @@ function drawColumns() {
     c.el.classList.toggle('moving', i === active && !!moving);
   });
   ui.moveHint.hidden = !moving;
+  rememberView();
 }
 
 function switchTo(index) {
@@ -251,14 +298,18 @@ function save(column) {
   saveDoc(column.doc);
 }
 
-function close(column) {
-  save(column);
-  column.remove();
+/* Save all of them first: removing one makes the others wider and shifts their positions. */
+function closeAll(list) {
+  list.forEach(save);
+  list.forEach((c) => c.remove());
 }
 
 function closeColumns(list) {
   if (list.length === columns.length) return goHome();
-  arrange(() => list.forEach((c) => { columns.splice(columns.indexOf(c), 1); close(c); }));
+  arrange(() => {
+    list.forEach((c) => columns.splice(columns.indexOf(c), 1));
+    closeAll(list);
+  });
   return tellService();
 }
 
@@ -326,7 +377,7 @@ function openDoc(d, wanted) {
         rest.splice(columns.indexOf(old[0]), 0, ...shown);
         columns.splice(0, columns.length, ...rest);
       } else {
-        if (place !== 'add' && place !== 'more') columns.splice(0).forEach(close);
+        if (place !== 'add' && place !== 'more') closeAll(columns.splice(0));
         columns.push(...shown);
       }
     });
@@ -334,6 +385,7 @@ function openDoc(d, wanted) {
   const stay = columns.indexOf(current) >= 0 && (quiet || place === 'more' || shown.indexOf(current) >= 0);
   switchTo(columns.indexOf(stay ? current : shown[0]));
   shown.forEach((c, i) => c.load(d, settings, parts, i));
+  rememberView();
   alignTitles();
   columns.forEach((c) => c.refit(c.place()));
   if (!quiet || screen === 'reader') show('reader');
@@ -673,6 +725,7 @@ let status = () => t('send.starting');
 function applyLanguage() {
   setLanguage(settings.lang);
   ui.sendStatus.textContent = status();
+  drawNetwork();
   refreshLibrary();
 }
 
@@ -696,6 +749,35 @@ function drawReady(info) {
   ui.pin.textContent = pin;
   ui.sendReady.hidden = false;
   ui.sendStatus.hidden = true;
+}
+
+/* Phones often cannot reach the page because the TV itself has poor Wi-Fi, so show that next to the QR code. */
+const NETWORK_MS = 10000;
+let network = { state: '', level: 0 };
+function drawNetwork() {
+  const { state, level } = network;
+  ui.network.hidden = !state;
+  if (!state) return;
+  ui.network.className = state;
+  const bars = state === 'down' ? 0 : level || { weak: 2, fair: 3, good: 5 }[state];
+  Array.from(ui.bars.children).forEach((bar, i) => bar.classList.toggle('on', i < bars));
+  ui.networkState.textContent = t('network.' + state);
+  ui.networkHint.textContent = state === 'weak' || state === 'down' ? t('network.hint') : '';
+}
+
+let watching = false;
+async function watchNetwork() {
+  if (watching) return;
+  watching = true;
+  for (;;) {
+    if (screen === 'home' && !document.hidden) {
+      network = await checkNetwork(ping);
+      const ip = tvIp();
+      if (ip !== undefined && link && ip !== link.ip) drawReady(Object.assign({}, link, { ip }));
+      drawNetwork();
+    }
+    await new Promise((r) => setTimeout(r, NETWORK_MS));
+  }
 }
 
 ui.openUsb.onclick = openUsb;
@@ -724,7 +806,7 @@ window.startReceiver = () => {
 
 function runReceiver() {
   receive({
-    onReady: async (info) => { await tellService(); drawReady(info); bootDone(); prepareDiagrams(); },
+    onReady: async (info) => { await tellService(); drawReady(info); bootDone(); prepareDiagrams(); watchNetwork(); },
     onError: (e) => {
       bootDone();
       ui.sendReady.hidden = true;

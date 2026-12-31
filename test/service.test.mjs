@@ -1,6 +1,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
+import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -125,6 +127,29 @@ test('the internal API rejects foreign web pages and host names', async () => {
   assert.equal(await raw('/api/local/info', { Origin: 'https://evil.example' }), 403);
   assert.equal(await raw('/api/local/info', { Host: 'evil.example' }), 403);
   assert.equal(await raw('/api/local/info', { Origin: 'file://' }), 200);
+});
+
+test('reachability: a refused connection counts as an answer', async () => {
+  const { tries } = await (await fetch(base + '/api/local/ping?ip=127.0.0.1')).json();
+  assert.equal(tries.length, 5);
+  assert.ok(tries.every((ms) => ms !== null && ms < 500), String(tries));
+  assert.equal((await fetch(base + '/api/local/ping?ip=example.com')).status, 400);
+});
+
+test('reachability: tries without an answer are lost', async (t) => {
+  const { connect } = net;
+  let sockets = 0;
+  t.after(() => { net.connect = connect; });
+  net.connect = (options) => {
+    if (options.host !== '192.0.2.1') return connect(options);
+    const s = new EventEmitter();
+    s.destroy = () => {};
+    // three ports per try; only the second and fourth try get an answer
+    if ([4, 10].includes(sockets++)) setTimeout(() => s.emit('connect'), 5);
+    return s;
+  };
+  const { tries } = await (await fetch(base + '/api/local/ping?ip=192.0.2.1')).json();
+  assert.deepEqual(tries.map((ms) => ms !== null), [false, true, false, true, false]);
 });
 
 test('PIN enabled: a wrong one is rejected and locked out after five attempts', async () => {

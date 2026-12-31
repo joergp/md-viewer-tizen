@@ -1,5 +1,6 @@
 /* Starts the background service and long-polls for whatever a phone or PC sends. */
 import { fail, explain } from './i18n.js';
+import { tvIp } from './network.js';
 
 const PORTS = [8765, 8766, 8767, 8768, 8769];
 let base = '';
@@ -50,14 +51,6 @@ const launchers = [
   ['wrt:service', (id) => new Function('id', 'return import("wrt:service").then(function(s){return s.startService(id)})')(id)],
 ];
 
-function tvIp(info) {
-  try {
-    const ip = webapis.network.getIp();
-    if (/^\d+(\.\d+){3}$/.test(ip) && ip !== '0.0.0.0') return ip;
-  } catch (e) { /* browser or missing privilege */ }
-  return info.ips[0] || '';
-}
-
 async function connect() {
   let info = await find();
   if (info) return info;
@@ -85,13 +78,20 @@ export function configure({ pin, theme, guide }, columns, adding) {
     + '&columns=' + columns + '&adding=' + (adding ? 1 : 0), 3000).catch(() => {});
 }
 
+/* Several tries to reach a device on the home network: milliseconds each, null without an answer. */
+export async function ping(ip) {
+  if (!base) return [];
+  const answer = await request(base + '/api/local/ping?ip=' + ip, 10000);
+  return answer.status === 200 ? JSON.parse(answer.text).tries : [];
+}
+
 export async function receive({ onReady, onError, onItem }) {
   for (;;) {
     if (document.hidden) { await wait(1000); continue; }
     try {
       const info = await connect();
       since = 0;
-      await onReady({ ip: tvIp(info), port: info.port, pin: info.pin });
+      await onReady({ ip: tvIp() || info.ips[0] || '', port: info.port, pin: info.pin });
       for (;;) {
         const answer = await request(base + '/api/local/poll?since=' + since, 35000);
         if (answer.status !== 200) throw fail('status', answer.status);

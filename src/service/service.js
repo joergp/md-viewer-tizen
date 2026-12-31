@@ -9,6 +9,7 @@
 'use strict';
 
 var http = require('http');
+var net = require('net');
 var https = require('https');
 var os = require('os');
 var urlLib = require('url');
@@ -27,6 +28,9 @@ var CONFIRM_MS = 20000;
 var IDLE_MS = 90000;
 var MAX_WRONG_PINS = 5;
 var LOCK_MS = 60000;
+var PING_PORTS = [80, 443, 53];
+var PING_TRIES = 5;
+var PING_MS = 800; // a lost packet is only repeated after a second
 
 var server = null;
 var starting = false;
@@ -211,6 +215,37 @@ function fetchRemote(target, redirects, done) {
   req.on('error', function (e) { finish(problem('failed', e.message)); });
 }
 
+/* Time until the device answers, or null. A refused connection is an answer too. */
+function pingOnce(ip, done) {
+  var started = Date.now();
+  var sockets = [];
+  var timer = setTimeout(function () { finish(null); }, PING_MS);
+  function finish(ms) {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = null;
+    sockets.forEach(function (s) { s.destroy(); });
+    done(ms);
+  }
+  PING_PORTS.forEach(function (p) {
+    var s = net.connect({ host: ip, port: p });
+    s.on('connect', function () { finish(Date.now() - started); });
+    s.on('error', function (e) { if (e.code === 'ECONNREFUSED') finish(Date.now() - started); });
+    sockets.push(s);
+  });
+}
+
+function pingAll(ip, done) {
+  var tries = [];
+  (function next() {
+    pingOnce(ip, function (ms) {
+      tries.push(ms);
+      if (tries.length === PING_TRIES) return done(tries);
+      setTimeout(next, 100);
+    });
+  })();
+}
+
 function problem(code, detail) {
   var e = new Error(code);
   e.detail = detail;
@@ -265,6 +300,10 @@ function handleLocal(req, res, path, query) {
     columns = Number(query.columns) || 0;
     adding = query.adding === '1';
     return send(res, 200, { ok: true }, headers);
+  }
+  if (path === '/api/local/ping') {
+    if (!net.isIPv4(String(query.ip || ''))) return send(res, 400, { error: 'address' }, headers);
+    return pingAll(query.ip, function (tries) { send(res, 200, { tries: tries }, headers); });
   }
   if (path === '/api/local/fetch') {
     return fetchRemote(String(query.url || ''), 5, function (err, text) {

@@ -13,7 +13,14 @@
     <h1 id="sendTitle">Markdown Viewer</h1>
     <div id="sendReady" hidden>
       <p class="lead" id="sendHint" data-t="send.lead"></p>
-      <div id="qr"></div>
+      <div id="scan">
+        <div id="qr"></div>
+        <div id="network" hidden>
+          <div id="bars"><i></i><i></i><i></i><i></i><i></i></div>
+          <strong id="networkState"></strong>
+          <p id="networkHint"></p>
+        </div>
+      </div>
       <p class="address"><span data-t="send.address"></span><br><strong id="address"></strong></p>
       <p class="address" id="pinLine">PIN: <strong id="pin"></strong></p>
     </div>
@@ -27,6 +34,7 @@
       <button class="f" id="openSettings" data-t="home.settings"></button>
       <button class="f" id="openHelp" data-t="home.help"></button>
     </div>
+    <div id="resume"></div>
     <h2 data-t="home.docs"></h2>
     <div id="docs" class="list"></div>
   </section>

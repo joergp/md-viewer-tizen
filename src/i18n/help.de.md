@@ -16,6 +16,8 @@ flowchart LR
 
 > Handy und TV müssen im selben Netzwerk sein. Empfangen wird nur, solange die App offen ist.
 
+Neben dem QR-Code steht, wie gut das WLAN des TVs gerade ist. Bei *WLAN schwach* erreicht das Handy die Webseite oft nicht. Das Handy kann aber auch selbst schlechten Empfang haben, das sieht der TV nicht.
+
 ## Fernbedienung
 
 | Taste | Beim Lesen |
@@ -26,7 +28,7 @@ flowchart LR
 | Kanal hoch, runter | Seitenweise blättern |
 | OK | Menü mit Inhalt, Schriftgröße und Farben |
 | OK auf einer Checkbox | Abhaken (nur beim Hervorheben), gedrückt halten öffnet das Menü |
-| Zurück | Zur Startseite |
+| Zurück | Zur Startseite, *Weiterlesen* bringt die Spalten zurück |
 
 ## Mehrere Dokumente nebeneinander
 

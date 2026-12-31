@@ -16,6 +16,8 @@ flowchart LR
 
 > Phone and TV must be on the same network. The TV only receives while the app is open.
 
+Next to the QR code you can see how good the TV's Wi-Fi is right now. With *Wi-Fi weak*, phones often cannot reach the web page. The phone itself may have poor reception too, which the TV cannot see.
+
 ## Remote control
 
 | Key | While reading |
@@ -26,7 +28,7 @@ flowchart LR
 | Channel up, down | Page back and forward |
 | OK | Menu with contents, text size and colors |
 | OK on a checkbox | Tick it (only while highlighting); hold to open the menu |
-| Back | To the start screen |
+| Back | To the start screen; *Continue reading* brings the columns back |
 
 ## Several documents side by side
 
