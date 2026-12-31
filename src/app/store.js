@@ -47,6 +47,11 @@ export async function removeDoc(id) {
   try { await run('readwrite', (s) => s.delete(id)); } catch (e) { /* memory only */ }
 }
 
+export async function removeAllDocs() {
+  memory.clear();
+  try { await run('readwrite', (s) => s.clear()); } catch (e) { /* memory only */ }
+}
+
 const defaults = { theme: 'dark', size: 2, pin: false, guide: false, lang: 'auto' };
 export function loadSettings() {
   try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem('settings'))); } catch (e) { return Object.assign({}, defaults); }

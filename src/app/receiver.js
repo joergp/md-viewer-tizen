@@ -7,15 +7,15 @@ let since = 0;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function request(url, timeout) {
+export function request(url, timeout, body) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
-    x.open('GET', url);
+    x.open(body === undefined ? 'GET' : 'POST', url);
     x.timeout = timeout;
     x.onload = () => resolve({ status: x.status, text: x.responseText });
     x.onerror = () => reject(fail('connection'));
     x.ontimeout = () => reject(fail('timeout'));
-    x.send();
+    x.send(body);
   });
 }
 
@@ -78,10 +78,11 @@ async function connect() {
   throw new Error(problems.join('; '));
 }
 
-/* Tells the service about the PIN and display settings so that the upload page matches. */
-export function configure({ pin, theme, guide }) {
+/* Tells the service about the PIN, display settings and open documents so that the upload page matches. */
+export function configure({ pin, theme, guide }, columns, adding) {
   if (!base) return Promise.resolve();
-  return request(base + '/api/local/config?pin=' + (pin ? 1 : 0) + '&theme=' + theme + '&guide=' + (guide ? 1 : 0), 3000).catch(() => {});
+  return request(base + '/api/local/config?pin=' + (pin ? 1 : 0) + '&theme=' + theme + '&guide=' + (guide ? 1 : 0)
+    + '&columns=' + columns + '&adding=' + (adding ? 1 : 0), 3000).catch(() => {});
 }
 
 export async function receive({ onReady, onError, onItem }) {
@@ -98,9 +99,15 @@ export async function receive({ onReady, onError, onItem }) {
         for (const item of data.items) {
           since = item.id;
           let result;
-          try { result = 'title=' + encodeURIComponent(await onItem(item)); }
+          let body;
+          try {
+            // Either the title of what is shown now, or a stored text with its revision
+            const answer = await onItem(item);
+            result = 'title=' + encodeURIComponent(answer.rev ? answer.title : answer);
+            if (answer.rev) { result += '&rev=' + answer.rev; body = answer.body; }
+          }
           catch (e) { result = 'error=' + encodeURIComponent(typeof e.code === 'string' ? e.code : 'failed') + '&detail=' + encodeURIComponent(e.detail || e.message || e.name || ''); }
-          await request(base + '/api/local/result?id=' + item.id + '&' + result, 5000);
+          await request(base + '/api/local/result?id=' + item.id + '&' + result, body === undefined ? 5000 : 20000, body);
         }
       }
     } catch (e) {

@@ -1,11 +1,11 @@
 import qrcode from 'qrcode-generator';
-import { render, titleOf } from './markdown.js';
-import { allDocs, saveDoc, removeDoc, loadSettings, saveSettings } from './store.js';
+import { partsOf, titleOf } from './markdown.js';
+import { allDocs, saveDoc, removeDoc, removeAllDocs, loadSettings, saveSettings } from './store.js';
 import { receive, loadUrl, configure } from './receiver.js';
-import { drawDiagrams, prepareDiagrams } from './diagrams.js';
-import { objectsIn } from './guide.js';
+import { prepareDiagrams } from './diagrams.js';
+import { Column } from './column.js';
 import * as usb from './usb.js';
-import { t, setLanguage, languageChoices, languageLabel, currentLanguage, helpText, explain } from './i18n.js';
+import { t, fail, setLanguage, languageChoices, languageLabel, currentLanguage, helpText, explain } from './i18n.js';
 
 // Look these up once at the start: documents may later contain elements with the same id.
 const ui = {};
@@ -14,11 +14,13 @@ Array.from(document.querySelectorAll('[id]')).forEach((el) => { ui[el.id] = el; 
 const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, ESC: 27, IME_OK: 65376, IME_CANCEL: 65385,
   PAGE_UP: 33, PAGE_DOWN: 34, CH_UP: 427, CH_DOWN: 428 };
 const SIZES = 5;
+const MAX_COLUMNS = 4;
 
 const settings = loadSettings();
 let screen = 'home';
-let doc = null;
-let headings = [];
+const columns = [];
+let active = 0;
+let moving = null; // order of the columns before the move
 let focused = null;
 let usbPath = [];
 
@@ -82,7 +84,8 @@ function focus(el) {
   }
 }
 
-const focusFirst = (root) => focus(root.querySelector('.f'));
+const focusable = (root) => Array.from(root.querySelectorAll('.f')).filter((el) => el.offsetWidth);
+const focusFirst = (root) => focus(focusable(root)[0]);
 
 function move(key) {
   if (!focused || !scope().contains(focused)) return focusFirst(scope());
@@ -91,7 +94,7 @@ function move(key) {
   const sign = key === KEY.DOWN || key === KEY.RIGHT ? 1 : -1;
   let best = null;
   let bestScore = Infinity;
-  Array.from(scope().querySelectorAll('.f')).forEach((el) => {
+  focusable(scope()).forEach((el) => {
     if (el === focused) return;
     const b = el.getBoundingClientRect();
     const main = sign * (vertical ? b.top - a.top : b.left - a.left);
@@ -112,6 +115,17 @@ function show(name) {
   ui.menu.hidden = true;
   screen = name;
   if (name === 'reader') focus(null); else focusFirst(ui[name]);
+  screenSaver(!(settings.guide && name === 'reader'));
+  tellService();
+}
+
+/* Another screen in front of open documents: whatever is chosen or sent there joins them. */
+const adding = () => columns.length > 0 && screen !== 'reader';
+
+let told = Promise.resolve();
+function tellService() {
+  told = configure(settings, columns.length, adding());
+  return told;
 }
 
 function describe(d) {
@@ -120,130 +134,48 @@ function describe(d) {
   return from + ' · ' + when;
 }
 
+/* Documents that open in several columns carry a symbol with that many columns. */
+function docItem(d, action) {
+  const el = item(d.title, describe(d), action);
+  const count = partsOf(d.text, MAX_COLUMNS).length;
+  if (count > 1) {
+    const symbol = document.createElement('span');
+    symbol.className = 'split';
+    symbol.setAttribute('aria-label', t('home.columns', count));
+    for (let i = 0; i < count; i++) symbol.appendChild(document.createElement('i'));
+    el.classList.add('hasSplit');
+    el.appendChild(symbol);
+  }
+  return el;
+}
+
 async function refreshLibrary() {
   const index = focused ? Array.from(ui.docs.children).indexOf(focused) : -1;
-  const docs = await allDocs();
-  fill(ui.docs, docs.map((d) => item(d.title, describe(d), () => openDoc(d))), t('home.empty'));
+  const docs = (await allDocs()).filter((d) => {
+    const open = columnsOf(d.id);
+    return !open.length || open.length < open[0].parts;
+  });
+  const choose = (d) => { try { openDoc(d, here()); } catch (e) { toast(failure(e)); } };
+  fill(ui.docs, docs.map((d) => docItem(d, () => choose(d))), t('home.empty'));
   if (index >= 0 && screen === 'home') focus(ui.docs.querySelectorAll('.f')[index] || ui.openUrl);
 }
 
-async function goHome() {
-  leaveDoc();
+async function showHome() {
+  ui.home.classList.toggle('adding', columns.length > 0);
+  ui.sendTitle.textContent = columns.length ? t('add.title') : 'Markdown Viewer';
+  ui.sendHint.textContent = t(columns.length ? 'add.lead' : 'send.lead');
   show('home');
-  applyGuide();
   await refreshLibrary();
   const first = ui.docs.querySelector('.f');
   if (first && screen === 'home') focus(first);
 }
 
-/* ---------- Reading ---------- */
-
-let target = 0;
-let frame = 0;
-const maxScroll = () => ui.scroll.scrollHeight - ui.scroll.clientHeight;
-
-function drawProgress() {
-  const max = maxScroll();
-  ui.progressBar.style.height = (max > 0 ? Math.round(1080 * ui.scroll.scrollTop / max) : 0) + 'px';
+function goHome() {
+  arrange(() => columns.splice(0).forEach(close));
+  return showHome();
 }
 
-function step() {
-  const now = ui.scroll.scrollTop;
-  const diff = target - now;
-  if (Math.abs(diff) < 2) {
-    ui.scroll.scrollTop = target;
-    frame = 0;
-  } else {
-    ui.scroll.scrollTop = now + (diff > 0 ? Math.ceil(diff * 0.22) : Math.floor(diff * 0.22));
-    frame = requestAnimationFrame(step);
-  }
-  drawProgress();
-}
-
-function scrollTo(y, instant) {
-  target = Math.round(Math.max(0, Math.min(maxScroll(), y)));
-  if (instant) ui.scroll.scrollTop = target;
-  if (!frame) frame = requestAnimationFrame(step);
-}
-const scrollBy = (dy) => scrollTo((frame ? target : ui.scroll.scrollTop) + dy);
-const jump = (el, instant) => scrollTo(el.getBoundingClientRect().top + ui.scroll.scrollTop - 48, instant);
-
-/* ---------- Highlight mode ---------- */
-
-let objects = [];
-let current = 0;
-
-function mark(index) {
-  if (objects[current]) objects[current].classList.remove('current');
-  current = Math.max(0, Math.min(objects.length - 1, index));
-  objects[current].classList.add('current');
-}
-
-function select(index, instant) {
-  if (!objects.length) return;
-  stopBrowsing();
-  mark(index);
-  const el = objects[current];
-  const box = el.getBoundingClientRect();
-  const view = ui.scroll.clientHeight;
-  // Show it centred; anything taller than the screen starts at the top.
-  scrollTo(box.top + ui.scroll.scrollTop - Math.max(48, (view - box.height) / 2), instant);
-}
-
-/* Paging with left/right leaves the highlight in place. If nobody presses up or down afterwards, the view returns to it. */
-const BROWSE_MS = 10000;
-let browsing = 0;
-
-function stopBrowsing() {
-  clearTimeout(browsing);
-  browsing = 0;
-}
-
-function browse(dy) {
-  scrollBy(dy);
-  if (!objects.length) return;
-  clearTimeout(browsing);
-  browsing = setTimeout(function back() {
-    if (!ui.menu.hidden) browsing = setTimeout(back, BROWSE_MS); // do not interfere while the menu is open
-    else select(current);
-  }, BROWSE_MS);
-}
-
-/* Position once the current scrolling has finished */
-function placeOf(el) {
-  const box = el.getBoundingClientRect();
-  const ahead = target - ui.scroll.scrollTop;
-  return { top: box.top - ahead, bottom: box.bottom - ahead };
-}
-
-/* Moves the highlight onto the page being shown, without scrolling it. */
-function takeShownPage() {
-  stopBrowsing();
-  const view = ui.scroll.clientHeight;
-  const places = objects.map(placeOf);
-  let i = places.findIndex((p) => p.top >= 0 && p.bottom <= view);
-  if (i < 0) i = places.findIndex((p) => p.bottom > 60);
-  mark(i < 0 ? objects.length - 1 : i);
-}
-
-/* For objects taller than the screen, scroll within them first. */
-function stepObject(by) {
-  if (browsing) return takeShownPage();
-  const view = ui.scroll.clientHeight;
-  const box = placeOf(objects[current]);
-  if (box.bottom - box.top > view - 96) {
-    if (by > 0 && box.bottom > view) return scrollBy(view * 0.7);
-    if (by < 0 && box.top < 0) return scrollBy(-view * 0.7);
-  }
-  return select(current + by);
-}
-
-function firstVisible() {
-  const i = objects.findIndex((el) => el.getBoundingClientRect().bottom > 60);
-  return i < 0 ? 0 : i;
-}
-
-/* Nobody presses a key for a long time while cooking: suspend the screen saver in this mode. */
+/* Nobody presses a key for a long time while cooking: suspend the screen saver in highlight mode. */
 function screenSaver(allowed) {
   try {
     const state = webapis.appcommon.AppCommonScreenSaverState;
@@ -251,76 +183,235 @@ function screenSaver(allowed) {
   } catch (e) { /* browser or not supported */ }
 }
 
-function applyGuide(index) {
-  const on = settings.guide && screen === 'reader';
-  objects.forEach((el) => el.classList.remove('object', 'current'));
-  objects = on ? objectsIn(ui.content) : [];
-  objects.forEach((el) => el.classList.add('object'));
-  ui.content.classList.toggle('guided', objects.length > 0);
-  screenSaver(!on);
-  if (!on) stopBrowsing();
-  if (objects.length) select(index === undefined ? firstVisible() : index, true);
+/* ---------- Reading: up to four documents side by side ---------- */
+
+const columnsOf = (id) => columns.filter((c) => c.doc.id === id); // several if the document is split
+/* Switches a checkbox and stores it with the document. */
+function toggle(column, li) {
+  if (!column.toggle(li)) return false;
+  save(column);
+  return true;
+}
+
+/* OK switches the highlighted checkbox, otherwise it opens the menu. Holding OK always opens the menu. */
+let pressed = null;
+function pressOk(repeat) {
+  if (!repeat) {
+    const column = columns[active];
+    const li = column.task();
+    pressed = li && toggle(column, li) ? { column, li, since: Date.now() } : null;
+    if (!pressed) openMenu();
+  } else if (pressed && Date.now() - pressed.since > 600) {
+    toggle(pressed.column, pressed.li); // it was not meant
+    pressed = null;
+    openMenu();
+  }
+}
+
+const covered = () => !ui.menu.hidden || screen !== 'reader';
+const here = () => (adding() ? 'add' : '');
+
+/* Runs `change` and lays the columns out again; those that stay keep their reading position. */
+function arrange(change) {
+  const before = columns.map((c) => ({ c, place: c.place() }));
+  change();
+  active = Math.max(0, Math.min(columns.length - 1, active));
+  ui.reader.setAttribute('data-columns', columns.length);
+  columns.forEach((c) => c.showTitle(columns.length > 1));
+  drawColumns();
+  alignTitles();
+  before.forEach(({ c, place }) => { if (columns.indexOf(c) >= 0) c.refit(place); });
+}
+
+/* All titles get the height of the tallest one. */
+function alignTitles() {
+  columns.forEach((c) => { c.titleBar.style.height = ''; });
+  const height = Math.max(0, ...columns.map((c) => c.titleBar.offsetHeight));
+  columns.forEach((c) => { c.titleBar.style.height = height + 'px'; });
+}
+
+function drawColumns() {
+  columns.forEach((c, i) => {
+    c.el.style.order = i; // moving the element itself would lose its scroll position
+    c.el.classList.toggle('first', i === 0);
+    c.el.classList.toggle('active', i === active);
+    c.el.classList.toggle('moving', i === active && !!moving);
+  });
+  ui.moveHint.hidden = !moving;
+}
+
+function switchTo(index) {
+  active = Math.max(0, Math.min(columns.length - 1, index));
+  drawColumns();
+}
+
+function save(column) {
+  if (column.doc.id === 'example') return;
+  column.remember();
+  saveDoc(column.doc);
+}
+
+function close(column) {
+  save(column);
+  column.remove();
+}
+
+function closeColumns(list) {
+  if (list.length === columns.length) return goHome();
+  arrange(() => list.forEach((c) => { columns.splice(columns.indexOf(c), 1); close(c); }));
+  return tellService();
+}
+
+async function deleteDoc(id) {
+  const open = columnsOf(id);
+  const everything = open.length === columns.length;
+  endMove(true);
+  if (open.length) {
+    closeColumns(open);
+    if (screen === 'reader') show('reader'); // a menu may belong to a column that is gone
+  }
+  await removeDoc(id);
+  if (screen !== 'home') return;
+  if (open.length && everything) await showHome(); else await refreshLibrary();
+}
+
+/* Left and right carry the column along until OK keeps the order or Back restores it. */
+function startMove() {
+  moving = columns.slice();
+  drawColumns();
+}
+
+function moveBy(by) {
+  const to = active + by;
+  if (to < 0 || to >= columns.length) return;
+  columns.splice(to, 0, columns.splice(active, 1)[0]);
+  switchTo(to);
+}
+
+function endMove(keep) {
+  if (!moving) return;
+  const column = columns[active];
+  if (!keep) columns.splice(0, columns.length, ...moving);
+  moving = null;
+  switchTo(columns.indexOf(column));
+}
+
+/* 'add': next to the open documents, 'more': likewise, but the current column stays active,
+   'only': instead of them, 'store': only into the list of documents. Without any of these,
+   a document updates its own column if it has one and replaces everything if not. */
+function placeFor(id, place, count) {
+  if (adding() && place !== 'store') place = 'add';
+  const open = columnsOf(id).length;
+  if (place !== 'only' && open) place = 'update';
+  const others = place === 'update' ? columns.length - open : place === 'add' || place === 'more' ? columns.length : 0;
+  if (others + count > MAX_COLUMNS) throw fail('full');
+  return place;
+}
+
+/* 'store' only updates columns that are already open, without changing the screen or the active column. */
+function openDoc(d, wanted) {
+  const quiet = wanted === 'store';
+  const parts = partsOf(d.text, MAX_COLUMNS);
+  const place = placeFor(d.id, wanted, parts.length);
+  endMove(true);
+  const old = place === 'update' ? columnsOf(d.id) : [];
+  const shown = parts.map((p, i) => old.find((c) => c.part === i) || new Column(ui.reader, covered));
+  const same = old.length === parts.length && shown.every((c) => old.indexOf(c) >= 0);
+  const current = columns[active];
+  if (!same) {
+    arrange(() => {
+      if (place === 'update') {
+        old.forEach((c) => { c.remember(); if (shown.indexOf(c) < 0) c.remove(); });
+        const rest = columns.filter((c) => old.indexOf(c) < 0);
+        rest.splice(columns.indexOf(old[0]), 0, ...shown);
+        columns.splice(0, columns.length, ...rest);
+      } else {
+        if (place !== 'add' && place !== 'more') columns.splice(0).forEach(close);
+        columns.push(...shown);
+      }
+    });
+  }
+  const stay = columns.indexOf(current) >= 0 && (quiet || place === 'more' || shown.indexOf(current) >= 0);
+  switchTo(columns.indexOf(stay ? current : shown[0]));
+  shown.forEach((c, i) => c.load(d, settings, parts, i));
+  alignTitles();
+  columns.forEach((c) => c.refit(c.place()));
+  if (!quiet || screen === 'reader') show('reader');
 }
 
 function setGuide(on) {
   settings.guide = on;
   applySettings();
-  configure(settings);
-  if (screen === 'reader') applyGuide();
-}
-
-function leaveDoc() {
-  if (doc && screen === 'reader' && doc.id !== 'example') {
-    const max = maxScroll();
-    doc.position = max > 0 ? ui.scroll.scrollTop / max : 0;
-    if (objects.length) doc.current = current;
-    saveDoc(doc);
-  }
-  doc = null;
-}
-
-function openDoc(d) {
-  leaveDoc();
-  doc = d;
-  show('reader');
-  headings = render(d.text, ui.content, d.url);
-  const restore = () => scrollTo((d.position || 0) * maxScroll(), true);
-  restore();
-  if (settings.guide) applyGuide(d.current || 0);
-  // Diagrams change the height; only restore the reading position if nobody has scrolled yet.
-  const before = target;
-  drawDiagrams(ui.content, settings.theme).then((drawn) => { 
-    if (!drawn || doc !== d) return;
-    if (settings.guide && browsing) mark(current);
-    else if (settings.guide) applyGuide(current);
-    else if (target === before) restore();
-  });
+  columns.forEach((c) => c.setGuide(on));
+  screenSaver(!(on && screen === 'reader'));
+  tellService();
 }
 
 /* The same source replaces the existing document, so changes can be sent again. */
-async function addDoc({ source, name, url, text }) {
+async function addDoc({ source, name, url, text }, place) {
   const known = (await allDocs()).find((d) => d.source === source && (url ? d.url === url : name && d.name === name));
   const d = {
     id: known ? known.id : Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-    source, name: name || '', url: url || '', text,
-    title: titleOf(text, name), time: Date.now(), position: known ? known.position : 0, current: known ? known.current : 0,
+    source, name: name || '', url: url || '', text, title: titleOf(text, name), time: Date.now(),
   };
-  if (doc && doc.id === d.id && screen === 'reader') {
-    d.position = maxScroll() > 0 ? ui.scroll.scrollTop / maxScroll() : 0;
-    d.current = current;
-    doc = null;
-  }
+  return replaceDoc(d, known, place);
+}
+
+/* Stores `d` in place of `known` and shows it according to `place`; the reading position is kept. */
+async function replaceDoc(d, known, place) {
+  const open = columnsOf(d.id);
+  // Nothing is stored if there is no room.
+  if (place !== 'store' || open.length) placeFor(d.id, place, partsOf(d.text, MAX_COLUMNS).length);
+  open.forEach((c) => c.remember());
+  const { position, current, places } = open.length ? open[0].doc : known || {};
+  Object.assign(d, { position: position || 0, current: current || 0, places });
+  open.forEach((c) => { c.doc = d; }); // closing them must not store the old text again
   await saveDoc(d);
-  openDoc(d);
+  if (place !== 'store' || open.length) openDoc(d, place);
+  if (screen === 'home') refreshLibrary();
   return d.title;
 }
 
-async function addFromUrl(url) {
+/* ---------- Editing in the web form ---------- */
+
+/* Changes with the text, so that the form notices when it edits an outdated version. */
+function revision(text) {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0;
+  return text.length + '-' + h;
+}
+
+async function storedDoc(id) {
+  const open = columnsOf(id)[0];
+  const d = open ? open.doc : (await allDocs()).find((x) => x.id === id);
+  if (!d) throw fail('gone');
+  return d;
+}
+
+async function listDocs() {
+  const docs = (await allDocs()).map((d) => ({ id: d.id, title: d.title, time: d.time, url: d.source === 'url' ? d.url : '' }));
+  return { title: '', rev: 'list', body: JSON.stringify(docs) };
+}
+
+async function readDoc(id) {
+  const d = await storedDoc(id);
+  return { title: d.title, rev: revision(d.text), body: d.text };
+}
+
+async function editDoc({ doc, rev, text }) {
+  const old = await storedDoc(doc);
+  if (revision(old.text) !== rev) throw fail('changed');
+  const d = Object.assign({}, old, { text, title: titleOf(text, old.name), time: Date.now() });
+  await replaceDoc(d, old, 'store');
+  return readDoc(doc);
+}
+
+async function addFromUrl(url, place) {
   toast(t('url.loading'));
   try {
     const r = await loadUrl(url);
     const name = r.url.split(/[?#]/)[0].split('/').pop();
-    const title = await addDoc({ source: 'url', url: r.url, name, text: r.text });
+    const title = await addDoc({ source: 'url', url: r.url, name, text: r.text }, place);
     ui.toast.hidden = true;
     return title;
   } catch (e) {
@@ -328,7 +419,7 @@ async function addFromUrl(url) {
     throw e;
   }
 }
-const openWeb = (url) => addFromUrl(url).catch(() => {}); // the message is already on screen
+const openWeb = (url, place) => addFromUrl(url, place).catch(() => {}); // the message is already on screen
 
 /* ---------- Menu ---------- */
 
@@ -342,8 +433,8 @@ function applySettings() {
 function setTheme(theme) {
   settings.theme = theme;
   applySettings();
-  configure(settings);
-  if (screen === 'reader') drawDiagrams(ui.content, theme);
+  tellService();
+  columns.forEach((c) => c.draw(settings));
 }
 
 const themeItem = (redraw) => item(t(settings.theme === 'dark' ? 'menu.light' : 'menu.dark'), '', () => {
@@ -355,54 +446,84 @@ const guideItem = (redraw) => item(t(settings.guide ? 'menu.guideOff' : 'menu.gu
   settings.guide ? '' : t('menu.guideHint'), () => { setGuide(!settings.guide); redraw(); });
 
 function changeSize(by) {
-  const at = maxScroll() > 0 ? ui.scroll.scrollTop / maxScroll() : 0;
-  settings.size = Math.max(0, Math.min(SIZES - 1, settings.size + by));
-  applySettings();
-  if (objects.length) select(current, true); else scrollTo(at * maxScroll(), true);
+  arrange(() => {
+    settings.size = Math.max(0, Math.min(SIZES - 1, settings.size + by));
+    applySettings();
+  });
   drawMenu(by > 0 ? 0 : 1);
 }
 
 function drawMenu(focusIndex) {
+  const { doc } = columns[active];
+  const several = columns.length > 1;
+  const full = columns.length >= MAX_COLUMNS;
   const actions = [
     item(t('menu.bigger'), t('menu.size' + settings.size), () => changeSize(1)),
     item(t('menu.smaller'), '', () => changeSize(-1)),
     themeItem(() => drawMenu(2)),
     guideItem(() => drawMenu(3)),
+    item(t('menu.add'), full ? t('menu.addFull') : '', full ? null : () => { closeMenu(); showHome(); }, full ? 'off' : ''),
   ];
-  if (doc.source === 'url') actions.push(item(t('menu.reload'), '', () => { closeMenu(); openWeb(doc.url); }));
+  if (several) actions.push(item(t('menu.move'), '', () => { closeMenu(); startMove(); }));
+  actions.push(item(t('menu.close'), '', () => { closeMenu(); closeColumns([columns[active]]); }));
+  if (doc.source === 'url') actions.push(item(t('menu.reload'), '', () => { closeMenu(); openWeb(doc.url, 'add'); }));
   if (doc.id !== 'example') {
     actions.push(item(t('menu.delete'), '', async () => {
-      const id = doc.id;
-      doc = null;
-      await removeDoc(id);
-      goHome();
+      closeMenu();
+      await deleteDoc(doc.id);
     }));
   }
+  actions.push(deleteAllItem(() => { openMenu(); focus(ui.menuActions.lastChild); }));
   fill(ui.menuActions, actions);
   focus(actions[focusIndex]);
 }
 
+/* Cannot be undone, so ask first; `cancel` leads back to the menu it came from. */
+const deleteAllItem = (cancel) => item(t('menu.deleteAll'), '', async () => {
+  const { length } = await allDocs();
+  if (ui.menu.hidden) return;
+  if (!length) { toast(t('menu.deleteNone')); return; }
+  ui.menuTitle.hidden = false;
+  ui.menuTitle.textContent = t('menu.deleteAsk');
+  showContents([]);
+  const actions = [
+    item(t('menu.cancel'), '', cancel),
+    item(t('menu.deleteYes', length), t('menu.deleteHint'), async () => {
+      closeMenu();
+      arrange(() => columns.splice(0).forEach((c) => c.remove()));
+      await removeAllDocs();
+      showHome();
+    }),
+  ];
+  fill(ui.menuActions, actions);
+  focus(actions[0]);
+});
+
+function showContents(items) {
+  ui.tocTitle.hidden = ui.toc.hidden = !items.length;
+  fill(ui.toc, items);
+}
+
 function openMenu() {
+  const column = columns[active];
   ui.menu.hidden = false;
-  ui.tocTitle.hidden = !headings.length;
-  fill(ui.toc, headings.map((h) => item(h.text, '', () => {
-    closeMenu();
-    if (objects.indexOf(h.el) >= 0) select(objects.indexOf(h.el)); else jump(h.el);
-  }, 'l' + h.level)));
+  ui.menuTitle.hidden = columns.length < 2;
+  ui.menuTitle.textContent = column.title.textContent;
+  showContents(column.headings.map((h) => item(h.text, '', () => { closeMenu(); column.jump(h.el); }, 'l' + h.level)));
   drawMenu(0);
 }
 
 function openSettings(focusIndex) {
   ui.menu.hidden = false;
-  ui.tocTitle.hidden = true;
-  fill(ui.toc, []);
+  ui.menuTitle.hidden = true;
+  showContents([]);
   const actions = [
     themeItem(() => openSettings(0)),
     guideItem(() => openSettings(1)),
     item(t(settings.pin ? 'menu.pinOff' : 'menu.pinOn'), t(settings.pin ? 'menu.pinHintOn' : 'menu.pinHintOff'), async () => {
         settings.pin = !settings.pin;
         applySettings();
-        await configure(settings);
+        await tellService();
         if (link) drawReady(link);
         openSettings(2);
       }),
@@ -412,6 +533,7 @@ function openSettings(focusIndex) {
       applyLanguage();
       openSettings(3);
     }),
+    deleteAllItem(() => openSettings(4)),
   ];
   fill(ui.menuActions, actions);
   focus(actions[focusIndex]);
@@ -439,7 +561,8 @@ async function drawUsb() {
       const list = await usb.entries(dir);
       fill(ui.usbList, list.map((f) => item(f.name, f.isDirectory ? t('usb.folder') : '', async () => {
         if (f.isDirectory) { usbPath.push(f); return drawUsb(); }
-        try { await addDoc(Object.assign({ source: 'usb' }, await usb.read(f))); } catch (e) { toast(failure(e)); }
+        const place = here();
+        try { await addDoc(Object.assign({ source: 'usb' }, await usb.read(f)), place); } catch (e) { toast(failure(e)); }
         return undefined;
       })), t('usb.empty'));
     }
@@ -463,9 +586,28 @@ function openUsb() {
 
 /* ---------- Keys ---------- */
 
+/* Up and down act at once. Exactly two quick presses go to the start or end of the document; a third one
+   means fast scrolling, and holding the key does not count. */
+const DOUBLE_MS = 300;
+let taps = { count: 0 };
+
+function tap(by, repeat) {
+  const column = columns[active];
+  const quick = taps.by === by && taps.column === column && Date.now() - taps.time < DOUBLE_MS;
+  clearTimeout(taps.timer);
+  taps = { by, column, time: Date.now(), count: repeat ? 3 : quick ? taps.count + 1 : 1, index: quick ? taps.index : column.current };
+  column.go(by);
+  if (taps.count !== 2) return;
+  const { index } = taps;
+  taps.timer = setTimeout(() => { if (columns.indexOf(column) >= 0 && !covered()) column.toEnd(by, index); }, DOUBLE_MS);
+}
+
 function back() {
   if (!ui.menu.hidden) return closeMenu();
   if (screen === 'usb' && usbPath.length > 1) { usbPath.pop(); return drawUsb(); }
+  if (moving) return endMove(false);
+  if (screen === 'home' && adding()) return show('reader');
+  if (adding()) return showHome();
   if (screen !== 'home') return goHome();
   if (window.tizen) tizen.application.getCurrentApplication().exit();
   return undefined;
@@ -473,6 +615,7 @@ function back() {
 
 document.addEventListener('keydown', (e) => {
   const key = e.keyCode;
+  if (key !== KEY.UP && key !== KEY.DOWN) { clearTimeout(taps.timer); taps = { count: 0 }; }
   if (screen === 'url' && document.activeElement === ui.urlInput) {
     if (key === KEY.IME_OK || key === KEY.OK) { e.preventDefault(); ui.urlInput.blur(); focus(ui.urlGo); return; }
     if (key === KEY.IME_CANCEL) { ui.urlInput.blur(); return; }
@@ -481,18 +624,21 @@ document.addEventListener('keydown', (e) => {
   if (key === KEY.BACK || key === KEY.ESC) { e.preventDefault(); back(); return; }
 
   if (screen === 'reader' && ui.menu.hidden) {
-    const page = ui.scroll.clientHeight * 0.85;
-    const actions = {
-      [KEY.UP]: () => scrollBy(-180), [KEY.DOWN]: () => scrollBy(180),
-      [KEY.LEFT]: () => browse(-page), [KEY.RIGHT]: () => browse(page),
-      [KEY.CH_UP]: () => browse(-page), [KEY.CH_DOWN]: () => browse(page),
-      [KEY.PAGE_UP]: () => browse(-page), [KEY.PAGE_DOWN]: () => browse(page),
-      [KEY.OK]: openMenu,
+    const column = columns[active];
+    const sideways = (by) => () => {
+      if (moving) moveBy(by);
+      else if (columns.length > 1) switchTo(active + by);
+      else column.page(by);
     };
-    if (objects.length) {
-      actions[KEY.UP] = () => stepObject(-1);
-      actions[KEY.DOWN] = () => stepObject(1);
-    }
+    const unlessMoving = (action) => () => { if (!moving) action(); };
+    const pageUp = unlessMoving(() => column.page(-1));
+    const pageDown = unlessMoving(() => column.page(1));
+    const actions = {
+      [KEY.UP]: unlessMoving(() => tap(-1, e.repeat)), [KEY.DOWN]: unlessMoving(() => tap(1, e.repeat)),
+      [KEY.LEFT]: sideways(-1), [KEY.RIGHT]: sideways(1),
+      [KEY.CH_UP]: pageUp, [KEY.CH_DOWN]: pageDown, [KEY.PAGE_UP]: pageUp, [KEY.PAGE_DOWN]: pageDown,
+      [KEY.OK]: () => { if (!moving) pressOk(e.repeat); else if (!e.repeat) endMove(true); },
+    };
     if (actions[key]) { e.preventDefault(); actions[key](); }
     return;
   }
@@ -505,16 +651,19 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Links in the document: anchors work (mouse or pointer), anything else would leave the app.
-ui.content.addEventListener('click', (e) => {
-  let a = e.target;
-  while (a && a !== ui.content && a.tagName !== 'A') a = a.parentNode;
-  if (!a || a.tagName !== 'A') return;
+ui.reader.addEventListener('click', (e) => {
+  const column = columns.find((c) => c.el.contains(e.target));
+  if (!column) return;
+  const a = e.target.closest('a');
+  const box = !a && e.target.closest('.box');
+  if (box) toggle(column, box.closest('li'));
+  if (!a) return;
   e.preventDefault();
   let id = (a.getAttribute('href') || '').replace(/^#/, '');
   try { id = decodeURIComponent(id); } catch (err) { /* leave as is */ }
-  const goal = Array.from(ui.content.querySelectorAll('[id],[data-anchor]'))
+  const goal = Array.from(column.content.querySelectorAll('[id],[data-anchor]'))
     .find((el) => el.id === id || el.getAttribute('data-anchor') === id);
-  if (goal) jump(goal);
+  if (goal) column.jump(goal);
 });
 
 /* ---------- Start ---------- */
@@ -552,11 +701,11 @@ function drawReady(info) {
 ui.openUsb.onclick = openUsb;
 ui.openUrl.onclick = () => { show('url'); ui.urlInput.focus(); };
 ui.openSettings.onclick = () => openSettings(0);
-ui.openHelp.onclick = () => openDoc({ id: 'example', text: helpText() });
-ui.urlGo.onclick = () => { if (ui.urlInput.value.trim()) openWeb(ui.urlInput.value); };
+ui.openHelp.onclick = () => openDoc({ id: 'example', title: t('home.help'), text: helpText() });
+ui.urlGo.onclick = () => { if (ui.urlInput.value.trim()) openWeb(ui.urlInput.value, here()); };
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && doc && screen === 'reader') { const d = doc; leaveDoc(); doc = d; }
+  if (document.hidden) columns.forEach(save);
 });
 
 applySettings();
@@ -575,7 +724,7 @@ window.startReceiver = () => {
 
 function runReceiver() {
   receive({
-    onReady: async (info) => { await configure(settings); drawReady(info); bootDone(); prepareDiagrams(); },
+    onReady: async (info) => { await tellService(); drawReady(info); bootDone(); prepareDiagrams(); },
     onError: (e) => {
       bootDone();
       ui.sendReady.hidden = true;
@@ -583,13 +732,25 @@ function runReceiver() {
       status = () => t('send.failed', explain(e));
       ui.sendStatus.textContent = status();
     },
-    onItem: (i) => {
+    onItem: async (i) => {
       if (i.type === 'setting') {
         if (i.name === 'theme') { setTheme(i.value); return ''; }
         setGuide(i.value === 'on');
         return '';
       }
-      return i.type === 'url' ? addFromUrl(i.url) : addDoc({ source: 'phone', name: i.name, text: i.text });
+      if (i.type === 'list') return listDocs();
+      if (i.type === 'read') return readDoc(i.doc);
+      if (i.type === 'edit') return editDoc(i);
+      if (i.type === 'delete') {
+        const { id, title } = await storedDoc(i.doc);
+        await deleteDoc(id);
+        await told;
+        return title;
+      }
+      const title = await (i.type === 'url' ? addFromUrl(i.url, i.place)
+        : addDoc({ source: 'phone', name: i.name, text: i.text }, i.place));
+      await told; // the web form asks for the new state as soon as it gets its answer
+      return title;
     },
   });
 }

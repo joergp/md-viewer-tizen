@@ -3,6 +3,7 @@ import footnote from 'markdown-it-footnote';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 import { t } from './i18n.js';
+import { mayHaveColumns, splitColumns } from './segments.js';
 
 function highlight(code, lang) {
   if (lang && hljs.getLanguage(lang)) {
@@ -19,6 +20,12 @@ const md = new MarkdownIt({ html: DOMPurify.isSupported, linkify: true, highligh
 md.renderer.rules.th_open = md.renderer.rules.td_open = (tokens, i, options, env, self) => {
   const m = /text-align:\s*(\w+)/.exec(tokens[i].attrGet('style') || '');
   if (m) tokens[i].attrs = [['align', m[1]]];
+  return self.renderToken(tokens, i, options);
+};
+
+// Remember the source line so that checkboxes can be switched in the text.
+md.renderer.rules.list_item_open = (tokens, i, options, env, self) => {
+  tokens[i].attrSet('data-line', String(env.firstLine + tokens[i].map[0]));
   return self.renderToken(tokens, i, options);
 };
 
@@ -56,9 +63,20 @@ function resolveUrl(src, base) {
   try { return new URL(src, base).href; } catch (e) { return ''; }
 }
 
-/* Writes the document to `target` and returns the headings for the table of contents. */
-export function render(text, target, base) {
-  const html = md.render(splitFrontMatter(text).body);
+/* The parts of a document that get a column each; usually just one. */
+export function partsOf(text, max) {
+  const { body } = splitFrontMatter(text);
+  const offset = text.slice(0, text.length - body.length).split(/\r\n?|\n/).length - 1;
+  if (!mayHaveColumns(body)) return [{ text: body, firstLine: offset }];
+  const env = {};
+  // Link targets may be defined in another part.
+  return splitColumns(body, md.parse(body, env), max)
+    .map((p) => ({ text: p.text, firstLine: p.firstLine + offset, references: env.references }));
+}
+
+/* Writes a part to `target` and returns the headings for the table of contents. */
+export function render({ text, firstLine, references }, target, base) {
+  const html = md.render(text, { firstLine, references: Object.assign({}, references) });
   const clean = DOMPurify.isSupported
     ? DOMPurify.sanitize(html, {
         RETURN_DOM_FRAGMENT: true,

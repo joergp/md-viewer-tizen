@@ -16,9 +16,11 @@ export function t(key, value) {
   return text.replace('{0}', () => (value === undefined ? '' : value));
 }
 
+export function useLanguage(choice) { lang = languages[choice] ? choice : detect(); }
+
 /* 'auto' or a language code; also relabels the fixed texts of the page. */
 export function setLanguage(choice) {
-  lang = languages[choice] ? choice : detect();
+  useLanguage(choice);
   document.documentElement.lang = lang;
   Array.from(document.querySelectorAll('[data-t]')).forEach((el) => { el.textContent = t(el.getAttribute('data-t')); });
 }
