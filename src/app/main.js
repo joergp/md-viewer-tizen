@@ -4,6 +4,7 @@ import { allDocs, saveDoc, removeDoc, removeAllDocs, loadSettings, saveSettings,
 import { receive, loadUrl, configure, ping } from './receiver.js';
 import { checkNetwork, tvIp } from './network.js';
 import { prepareDiagrams } from './diagrams.js';
+import { SCHEMES } from './colors.js';
 import { Column } from './column.js';
 import * as usb from './usb.js';
 import { t, fail, setLanguage, languageChoices, languageLabel, currentLanguage, helpText, explain } from './i18n.js';
@@ -18,6 +19,7 @@ const SIZES = 5;
 const MAX_COLUMNS = 4;
 
 const settings = loadSettings();
+if (SCHEMES.indexOf(settings.scheme) < 0) settings.scheme = SCHEMES[0]; // stored by another version
 let screen = 'home';
 const columns = [];
 let active = 0;
@@ -476,21 +478,29 @@ const openWeb = (url, place) => addFromUrl(url, place).catch(() => {}); // the m
 /* ---------- Menu ---------- */
 
 function applySettings() {
+  document.body.setAttribute('data-scheme', settings.scheme);
   document.body.setAttribute('data-theme', settings.theme);
   document.body.setAttribute('data-size', settings.size);
   saveSettings(settings);
   ui.pinLine.hidden = !settings.pin;
 }
 
-function setTheme(theme) {
-  settings.theme = theme;
+/* `name` is 'theme' (light or dark) or 'scheme'. */
+function setLook(name, value) {
+  settings[name] = value;
   applySettings();
   tellService();
   columns.forEach((c) => c.draw(settings));
 }
 
 const themeItem = (redraw) => item(t(settings.theme === 'dark' ? 'menu.light' : 'menu.dark'), '', () => {
-  setTheme(settings.theme === 'dark' ? 'light' : 'dark');
+  setLook('theme', settings.theme === 'dark' ? 'light' : 'dark');
+  redraw();
+});
+
+/* OK goes to the next scheme; the screen behind the menu shows it at once. */
+const schemeItem = (redraw) => item(t('menu.scheme', t('scheme.' + settings.scheme)), t('menu.schemeHint'), () => {
+  setLook('scheme', SCHEMES[(SCHEMES.indexOf(settings.scheme) + 1) % SCHEMES.length]);
   redraw();
 });
 
@@ -513,7 +523,8 @@ function drawMenu(focusIndex) {
     item(t('menu.bigger'), t('menu.size' + settings.size), () => changeSize(1)),
     item(t('menu.smaller'), '', () => changeSize(-1)),
     themeItem(() => drawMenu(2)),
-    guideItem(() => drawMenu(3)),
+    schemeItem(() => drawMenu(3)),
+    guideItem(() => drawMenu(4)),
     item(t('menu.add'), full ? t('menu.addFull') : '', full ? null : () => { closeMenu(); showHome(); }, full ? 'off' : ''),
   ];
   if (several) actions.push(item(t('menu.move'), '', () => { closeMenu(); startMove(); }));
@@ -571,21 +582,22 @@ function openSettings(focusIndex) {
   showContents([]);
   const actions = [
     themeItem(() => openSettings(0)),
-    guideItem(() => openSettings(1)),
+    schemeItem(() => openSettings(1)),
+    guideItem(() => openSettings(2)),
     item(t(settings.pin ? 'menu.pinOff' : 'menu.pinOn'), t(settings.pin ? 'menu.pinHintOn' : 'menu.pinHintOff'), async () => {
         settings.pin = !settings.pin;
         applySettings();
         await tellService();
         if (link) drawReady(link);
-        openSettings(2);
+        openSettings(3);
       }),
     item(t('menu.language', languageLabel(settings.lang)), '', () => {
       settings.lang = languageChoices[(languageChoices.indexOf(settings.lang) + 1) % languageChoices.length];
       applySettings();
       applyLanguage();
-      openSettings(3);
+      openSettings(4);
     }),
-    deleteAllItem(() => openSettings(4)),
+    deleteAllItem(() => openSettings(5)),
   ];
   fill(ui.menuActions, actions);
   focus(actions[focusIndex]);
@@ -816,7 +828,7 @@ function runReceiver() {
     },
     onItem: async (i) => {
       if (i.type === 'setting') {
-        if (i.name === 'theme') { setTheme(i.value); return ''; }
+        if (i.name !== 'guide') { setLook(i.name, i.value); return ''; }
         setGuide(i.value === 'on');
         return '';
       }

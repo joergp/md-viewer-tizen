@@ -14,6 +14,7 @@ var https = require('https');
 var os = require('os');
 var urlLib = require('url');
 var languages = require('../i18n/languages.js');
+var SCHEMES = Object.keys(require('../schemes.json'));
 var uploadTemplate = require('./upload.html');
 var mergeTicks = require('./merge.js');
 
@@ -37,6 +38,7 @@ var starting = false;
 var port = 0;
 var pin = '';
 var pinRequired = false;
+var scheme = SCHEMES[0];
 var theme = 'dark';
 var guide = false;
 var columns = 0;
@@ -55,11 +57,13 @@ var uploadPage = (function () {
   Object.keys(languages).forEach(function (lang) {
     texts[lang] = {};
     Object.keys(languages[lang]).forEach(function (key) {
-      if (/^(web|error)\./.test(key)) texts[lang][key] = languages[lang][key];
+      if (/^(web|error|scheme)\./.test(key)) texts[lang][key] = languages[lang][key];
     });
   });
   var json = JSON.stringify(texts).replace(/</g, '\\u003c');
   return uploadTemplate.replace('__TEXTS__', function () { return json; })
+    .replace('__SCHEMES__', function () { return JSON.stringify(SCHEMES); })
+    .replace('/* __SCHEME_CSS__ */', function () { return __SCHEME_CSS__; })
     .replace('__MERGE__', function () { return mergeTicks.toString(); });
 })();
 
@@ -295,6 +299,7 @@ function handleLocal(req, res, path, query) {
   }
   if (path === '/api/local/config') {
     pinRequired = query.pin === '1';
+    scheme = SCHEMES.indexOf(query.scheme) < 0 ? SCHEMES[0] : query.scheme;
     theme = query.theme === 'light' ? 'light' : 'dark';
     guide = query.guide === '1';
     columns = Number(query.columns) || 0;
@@ -325,7 +330,7 @@ function handle(req, res) {
   if (path.indexOf('/api/local/') === 0) return handleLocal(req, res, path, parsed.query);
   if (!isOwnPage(req)) return send(res, 403, { error: 'origin' });
   if (req.method === 'GET' && path === '/api/state') {
-    return send(res, 200, { version: VERSION, pinRequired: pinRequired, theme: theme, guide: guide, columns: columns, adding: adding });
+    return send(res, 200, { version: VERSION, pinRequired: pinRequired, scheme: scheme, theme: theme, guide: guide, columns: columns, adding: adding });
   }
   if (req.method === 'GET' && path === '/') {
     return send(res, 200, uploadPage, {
@@ -359,8 +364,9 @@ function handle(req, res) {
     }
     if (!text.trim()) return send(res, 400, { error: 'empty' });
     if (path === '/api/setting') {
-      var setting = /^(?:theme=(?:dark|light)|guide=(?:on|off))$/.test(text) && text.split('=');
-      if (!setting) return send(res, 400, { error: 'failed', detail: text.slice(0, 40) });
+      var setting = text.split('=');
+      var allowed = { scheme: SCHEMES, theme: ['dark', 'light'], guide: ['on', 'off'] };
+      if (setting.length !== 2 || !allowed.hasOwnProperty(setting[0]) || allowed[setting[0]].indexOf(setting[1]) < 0) return send(res, 400, { error: 'failed', detail: text.slice(0, 40) });
       return push({ type: 'setting', name: setting[0], value: setting[1] }, res);
     }
     if (path === '/api/delete') return push({ type: 'delete', doc: text.trim() }, res);

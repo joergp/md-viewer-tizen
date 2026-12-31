@@ -72,9 +72,9 @@ async function connect() {
 }
 
 /* Tells the service about the PIN, display settings and open documents so that the upload page matches. */
-export function configure({ pin, theme, guide }, columns, adding) {
+export function configure({ pin, scheme, theme, guide }, columns, adding) {
   if (!base) return Promise.resolve();
-  return request(base + '/api/local/config?pin=' + (pin ? 1 : 0) + '&theme=' + theme + '&guide=' + (guide ? 1 : 0)
+  return request(base + '/api/local/config?pin=' + (pin ? 1 : 0) + '&scheme=' + scheme + '&theme=' + theme + '&guide=' + (guide ? 1 : 0)
     + '&columns=' + columns + '&adding=' + (adding ? 1 : 0), 3000).catch(() => {});
 }
 

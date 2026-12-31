@@ -26,7 +26,7 @@ Neben dem QR-Code steht, wie gut das WLAN des TVs gerade ist. Bei *WLAN schwach*
 | Hoch, Runter zweimal schnell | Zum Anfang oder Ende |
 | Links, Rechts | Seitenweise blättern, bei mehreren Dokumenten die Spalte wechseln |
 | Kanal hoch, runter | Seitenweise blättern |
-| OK | Menü mit Inhalt, Schriftgröße und Farben |
+| OK | Menü mit Inhalt, Schriftgröße, Hell/Dunkel und Farbschema |
 | OK auf einer Checkbox | Abhaken (nur beim Hervorheben), gedrückt halten öffnet das Menü |
 | Zurück | Zur Startseite, *Weiterlesen* bringt die Spalten zurück |
 

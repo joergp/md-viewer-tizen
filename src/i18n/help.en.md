@@ -26,7 +26,7 @@ Next to the QR code you can see how good the TV's Wi-Fi is right now. With *Wi-F
 | Up, Down twice quickly | To the start or end |
 | Left, Right | Page back and forward, or switch columns when several documents are open |
 | Channel up, down | Page back and forward |
-| OK | Menu with contents, text size and colors |
+| OK | Menu with contents, text size, light/dark and color scheme |
 | OK on a checkbox | Tick it (only while highlighting); hold to open the menu |
 | Back | To the start screen; *Continue reading* brings the columns back |
 

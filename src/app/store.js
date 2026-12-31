@@ -60,7 +60,7 @@ export function saveView(view) {
   try { localStorage.setItem('view', JSON.stringify(view)); } catch (e) { /* not important */ }
 }
 
-const defaults = { theme: 'dark', size: 2, pin: false, guide: false, lang: 'auto' };
+const defaults = { scheme: 'standard', theme: 'dark', size: 2, pin: false, guide: false, lang: 'auto' };
 export function loadSettings() {
   try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem('settings'))); } catch (e) { return Object.assign({}, defaults); }
 }

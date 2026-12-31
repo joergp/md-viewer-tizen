@@ -36,6 +36,14 @@ const oldRegex = {
   },
 };
 
+// Color schemes as CSS variables; `first` is what applies before the settings are known.
+const schemes = JSON.parse(fs.readFileSync(path.join(root, 'src/schemes.json'), 'utf8'));
+const schemeCss = (ids, first) => ids.flatMap((id) => Object.entries(schemes[id]).map(([theme, colors]) => {
+  const selector = `[data-scheme="${id}"][data-theme="${theme}"]`;
+  const vars = Object.entries(colors).map(([name, value]) => `--${name}:${value};`).join('');
+  return `${selector === first ? `:root,${selector}` : selector}{color-scheme:${theme};${vars}}\n`;
+})).join('');
+
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 // Chromium 56 = TV models from 2018 on (Tizen 4.0)
@@ -48,10 +56,11 @@ fs.writeFileSync(path.join(out, 'diagrams.js'), 'window.diagramSource=' + JSON.s
 await build({ ...common, entryPoints: [path.join(root, 'src/diagrams/mermaid.js')], outfile: path.join(out, 'mermaid.js'), format: 'iife', target: 'chrome69' });
 // The web form's preview travels inside the service, which has no reliable access to files of the app.
 const preview = await build({ ...common, entryPoints: [path.join(root, 'src/service/preview.js')], write: false, format: 'iife', target: 'es2018', loader: { ...common.loader, '.css': 'text' } });
-await build({ ...common, define: { ...common.define, __PREVIEW__: JSON.stringify(preview.outputFiles[0].text) }, entryPoints: [path.join(root, 'src/service/service.js')], outfile: path.join(out, 'service/service.js'), platform: 'node', format: 'cjs', target: 'node4' });
+await build({ ...common, define: { ...common.define, __SCHEME_CSS__: JSON.stringify(schemeCss(Object.keys(schemes).filter((id) => id !== 'standard'))), __PREVIEW__: JSON.stringify(preview.outputFiles[0].text) }, entryPoints: [path.join(root, 'src/service/service.js')], outfile: path.join(out, 'service/service.js'), platform: 'node', format: 'cjs', target: 'node4' });
 parse(fs.readFileSync(path.join(out, 'main.js'), 'utf8'), { ecmaVersion: 2017 });
 parse(fs.readFileSync(path.join(out, 'service/service.js'), 'utf8'), { ecmaVersion: 5 });
-for (const f of ['index.html', 'style.css', 'icon.png']) fs.copyFileSync(path.join(root, 'src/app', f), path.join(out, f));
+for (const f of ['index.html', 'icon.png']) fs.copyFileSync(path.join(root, 'src/app', f), path.join(out, f));
+fs.writeFileSync(path.join(out, 'style.css'), schemeCss(Object.keys(schemes), '[data-scheme="standard"][data-theme="dark"]') + fs.readFileSync(path.join(root, 'src/app/style.css'), 'utf8'));
 const page = path.join(out, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/__VERSION__/g, version));
 const config = fs.readFileSync(path.join(root, 'config.xml'), 'utf8').replace('version="0.0.0"', `version="${version}"`);

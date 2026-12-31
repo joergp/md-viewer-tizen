@@ -1,21 +1,13 @@
+/* The build puts the colors from schemes.json in front of this file. */
 /* Older TV browsers lack flex gap, inset and finer grid features, so spacing uses margins. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
 body {
-  --bg: #15191c; --panel: #20272b; --ink: #ebe8e1; --soft: #a9b2b7; --line: #3a444a;
-  --accent: #78d3c3; --on-accent: #0c1b19; --code: #20272b;
-  --kw: #e6a5c4; --str: #b5d59a; --num: #edc07f; --com: #8b979d; --fn: #8fc4ee; --warn: #f0b45f;
   margin: 0; width: 1920px; height: 1080px; overflow: hidden;
   background: var(--bg); color: var(--ink);
   font: 32px/1.5 "SamsungOne", "Samsung One", "Noto Sans", system-ui, sans-serif;
 }
-body[data-theme="light"] {
-  --bg: #f4f2ec; --panel: #e6e3da; --ink: #1c2124; --soft: #566067; --line: #c6c2b6;
-  --accent: #0b6b5e; --on-accent: #fff; --code: #e9e6dd;
-  --kw: #9b2463; --str: #3f6212; --num: #8a4b08; --com: #667077; --fn: #1c5a94; --warn: #8a4b08;
-}
-
 .screen { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; padding: 64px 96px; }
 h1 { font-size: 56px; line-height: 1.15; margin: 0 0 32px; }
 h2 { font-size: 34px; margin: 0 0 16px; }

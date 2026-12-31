@@ -107,6 +107,14 @@ test('links: only http and https', async () => {
   assert.equal((await post('/api/url', 'file:///etc/passwd')).status, 400);
 });
 
+test('the web form offers every color scheme by name', async () => {
+  const page = await (await fetch(base + '/')).text();
+  for (const id of Object.keys(require('../src/schemes.json'))) {
+    assert.match(page, new RegExp(`"scheme\\.${id}":"[^"]+"`));
+    assert.ok(page.includes(`[data-scheme="${id}"][data-theme="dark"]`), id);
+  }
+});
+
 test('foreign web pages cannot send anything without a PIN', async () => {
   const own = base.replace('http://', '');
   const status = (headers) => rawPost('/api/setting', 'theme=bunt', headers); // 400 = let through, but invalid
@@ -153,8 +161,8 @@ test('reachability: tries without an answer are lost', async (t) => {
 });
 
 test('PIN enabled: a wrong one is rejected and locked out after five attempts', async () => {
-  await fetch(base + '/api/local/config?pin=1&theme=light&columns=2&adding=1');
-  assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, pinRequired: true, theme: 'light', guide: false, columns: 2, adding: true });
+  await fetch(base + '/api/local/config?pin=1&scheme=gruvbox&theme=light&columns=2&adding=1');
+  assert.deepEqual(await (await fetch(base + '/api/state')).json(), { version: info.version, pinRequired: true, scheme: 'gruvbox', theme: 'light', guide: false, columns: 2, adding: true });
   assert.equal((await post('/api/setting', 'theme=bunt')).status, 401);
   assert.equal((await fetch(base + '/api/docs')).status, 401);
   assert.equal((await post('/api/setting', 'theme=bunt', { 'X-Pin': info.pin })).status, 400);

@@ -2,6 +2,7 @@
 import { render } from './markdown.js';
 import { drawDiagrams } from './diagrams.js';
 import { objectsIn } from './guide.js';
+import { lookOf } from './colors.js';
 import { toggleTask } from './tasks.js';
 
 const BROWSE_MS = 10000;
@@ -66,7 +67,7 @@ export class Column {
 
   async draw(settings) {
     const { doc } = this;
-    const drawn = await drawDiagrams(this.content, settings.theme);
+    const drawn = await drawDiagrams(this.content, lookOf(settings));
     if (!drawn || this.doc !== doc) return;
     if (this.objects.length && this.browsing) this.mark(this.current);
     else if (this.objects.length) this.setGuide(true, this.current);

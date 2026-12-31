@@ -1,0 +1,22 @@
+{
+  "standard": {
+    "light": { "bg": "#f4f2ec", "panel": "#e6e3da", "ink": "#1c2124", "soft": "#566067", "line": "#c6c2b6", "accent": "#0b6b5e", "on-accent": "#ffffff", "code": "#e9e6dd", "kw": "#9b2463", "str": "#3f6212", "num": "#8a4b08", "com": "#667077", "fn": "#1c5a94", "warn": "#8a4b08", "bad": "#a8261b", "node": "#ffffff", "node1": "#d5ebe6", "node2": "#e4dcf4", "note": "#f5e9bd" },
+    "dark": { "bg": "#15191c", "panel": "#20272b", "ink": "#ebe8e1", "soft": "#a9b2b7", "line": "#3a444a", "accent": "#78d3c3", "on-accent": "#0c1b19", "code": "#20272b", "kw": "#e6a5c4", "str": "#b5d59a", "num": "#edc07f", "com": "#8b979d", "fn": "#8fc4ee", "warn": "#f0b45f", "bad": "#ff9d92", "node": "#24403c", "node1": "#24403c", "node2": "#3b3354", "note": "#4a4122" }
+  },
+  "solarized": {
+    "light": { "bg": "#fdf6e3", "panel": "#eee8d5", "ink": "#073642", "soft": "#52666d", "line": "#d3cbb7", "accent": "#1a6aa3", "on-accent": "#ffffff", "code": "#eee8d5", "kw": "#5c6400", "str": "#176b64", "num": "#b02669", "com": "#5b6b70", "fn": "#1a6aa3", "warn": "#a83c0f", "bad": "#b52320", "node": "#ffffff", "node1": "#d8e8f0", "node2": "#e3e1f2", "note": "#f5e6b0" },
+    "dark": { "bg": "#002b36", "panel": "#073642", "ink": "#eee8d5", "soft": "#a3b1b1", "line": "#2b5561", "accent": "#5cb3ec", "on-accent": "#002b36", "code": "#073642", "kw": "#a9bd1f", "str": "#45bfb5", "num": "#f08bbb", "com": "#93a1a1", "fn": "#5cb3ec", "warn": "#e0aa1e", "bad": "#ff9a8f", "node": "#0d4a5c", "node1": "#0d4a5c", "node2": "#3a3f70", "note": "#574a12" }
+  },
+  "gruvbox": {
+    "light": { "bg": "#fbf1c7", "panel": "#ebdbb2", "ink": "#282828", "soft": "#5e544d", "line": "#d5c4a1", "accent": "#a33502", "on-accent": "#ffffff", "code": "#f2e5bc", "kw": "#9d0006", "str": "#5f5b0a", "num": "#8f3f71", "com": "#665c54", "fn": "#076678", "warn": "#8a5409", "bad": "#9d0006", "node": "#fffbe8", "node1": "#f6d9b4", "node2": "#ecd5dc", "note": "#f7e08e" },
+    "dark": { "bg": "#282828", "panel": "#3c3836", "ink": "#ebdbb2", "soft": "#bdae93", "line": "#665c54", "accent": "#fabd2f", "on-accent": "#282828", "code": "#32302f", "kw": "#fd8172", "str": "#b8bb26", "num": "#d99bae", "com": "#a89984", "fn": "#8ec07c", "warn": "#fe9a44", "bad": "#ff9c8f", "node": "#4f4120", "node1": "#4f4120", "node2": "#533a45", "note": "#5a4a16" }
+  },
+  "catppuccin": {
+    "light": { "bg": "#eff1f5", "panel": "#dce0e8", "ink": "#33364b", "soft": "#555870", "line": "#bcc0cc", "accent": "#7a2be0", "on-accent": "#ffffff", "code": "#e6e9ef", "kw": "#7a2be0", "str": "#2b6e1d", "num": "#a84300", "com": "#5c5f77", "fn": "#1a55cc", "warn": "#a84300", "bad": "#b80d32", "node": "#ffffff", "node1": "#e4d7fb", "node2": "#d3e2fd", "note": "#f8e6c4" },
+    "dark": { "bg": "#1e1e2e", "panel": "#313244", "ink": "#cdd6f4", "soft": "#a6adc8", "line": "#45475a", "accent": "#cba6f7", "on-accent": "#1e1e2e", "code": "#313244", "kw": "#cba6f7", "str": "#a6e3a1", "num": "#fab387", "com": "#a6adc8", "fn": "#89b4fa", "warn": "#fab387", "bad": "#f38ba8", "node": "#433a5c", "node1": "#433a5c", "node2": "#2d4468", "note": "#54472e" }
+  },
+  "contrast": {
+    "light": { "bg": "#ffffff", "panel": "#e4e4e4", "ink": "#000000", "soft": "#333333", "line": "#767676", "accent": "#0033b8", "on-accent": "#ffffff", "code": "#eeeeee", "kw": "#8a0050", "str": "#0a4d00", "num": "#7a3000", "com": "#404040", "fn": "#0033b8", "warn": "#7a3000", "bad": "#a00000", "node": "#ffffff", "node1": "#dbe5ff", "node2": "#f0dcf0", "note": "#fff2a8" },
+    "dark": { "bg": "#000000", "panel": "#262626", "ink": "#ffffff", "soft": "#d6d6d6", "line": "#8c8c8c", "accent": "#ffe14d", "on-accent": "#000000", "code": "#1c1c1c", "kw": "#ffb0d8", "str": "#a8f08a", "num": "#ffc46b", "com": "#c4c4c4", "fn": "#8fd0ff", "warn": "#ffb347", "bad": "#ffa79c", "node": "#3a3300", "node1": "#3a3300", "node2": "#3a2a5c", "note": "#4d4000" }
+  }
+}
